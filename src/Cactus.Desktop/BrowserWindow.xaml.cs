@@ -1,0 +1,538 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Shell;
+using System.Windows.Threading;
+using Cactus.Browser;
+using Cactus.Core;
+using Cactus.Core.Storage;
+using Cactus.Core.Tabs;
+using Cactus.Desktop.ViewModels;
+using Microsoft.Web.WebView2.Core;
+
+namespace Cactus.Desktop;
+
+public partial class BrowserWindow : Window
+{
+    private const double CompactWidth = 640;
+
+    // Windows puts this much of a maximized window outside the screen
+    private const double MaximizedOverhang = 8;
+
+    private readonly BrowserServices services;
+    private readonly long id;
+    private readonly bool isPopup;
+    private readonly bool isPrivate;
+    private readonly TabList tabs;
+    private readonly TabHost host;
+    private readonly BrowserViewModel viewModel;
+    private readonly DispatcherTimer hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private WindowState stateBeforeFullScreen;
+
+    /// <param name="saved">The tabs from last time, or null for a new window with the start page.</param>
+    /// <param name="popupUrl">A page opened this window for this address. It has no tabs and isn't saved.</param>
+    /// <param name="isPrivate">Nothing in this window is saved, and it shares no cookies with normal windows.</param>
+    /// <param name="url">What the first tab shows, instead of the start page.</param>
+    public BrowserWindow(BrowserServices services, SavedWindow? saved = null, string? popupUrl = null, bool isPrivate = false, string? url = null)
+    {
+        InitializeComponent();
+        this.services = services;
+        this.isPrivate = isPrivate;
+        isPopup = popupUrl is not null;
+        id = saved?.Id ?? services.Ids.Next();
+        tabs = new TabList(services.Ids, saved?.Tabs);
+        if (tabs.State.Tabs.Count == 0) tabs.Add(popupUrl ?? url ?? StartPage.Url);
+
+        var row = new TabsViewModel(tabs);
+        host = new TabHost(Pages, services, tabs, OpenPopupAsync, isPopup, isPrivate);
+        host.PrivateWindowRequested += link => new BrowserWindow(services, isPrivate: true, url: link).Show();
+        host.PageChanged += (tab, page) => row.UpdatePage(tab, page.IsLoading, page.Icon);
+        viewModel = new BrowserViewModel(
+            host.Current, services.Settings, services.Library, services.Downloads, services.Blocker, new SiteData(host.GetStartedPageAsync), isPrivate,
+            OpenInNewTab, ClearEngineHistoryAsync, ReviewDownloads, SystemBrowser.Open);
+        viewModel.PropertyChanged += OnViewModelChanged;
+        // First, or the strip would get the data of the window for a moment
+        Strip.DataContext = row;
+        DataContext = viewModel;
+        BookmarksPanel.DataContext = viewModel.Bookmarks;
+        HistoryPanel.DataContext = viewModel.History;
+        DownloadsPanel.DataContext = viewModel.Downloads;
+        BookmarksPanel.EditorNeeded += ShowEditor;
+        Editor.Done += (_, _) => EditorPopup.IsOpen = false;
+        Editor.Cancelled += (_, _) =>
+        {
+            Editor.DataContext = null;
+            EditorPopup.IsOpen = false;
+        };
+        if (isPrivate)
+        {
+            PrivateBadge.Visibility = Visibility.Visible;
+            HistoryItem.Visibility = Visibility.Collapsed;
+        }
+        UpdatePrivateColors();
+        if (isPopup)
+        {
+            Strip.Visibility = Visibility.Collapsed;
+            PopupTitle.Visibility = Visibility.Visible;
+            NewTabItem.Visibility = Visibility.Collapsed;
+        }
+        tabs.Changed += OnTabsChanged;
+        host.Current.Switched += (_, _) => FocusContentLater();
+        if (!isPopup && !isPrivate && services.ClosedWindow is { } closed)
+        {
+            // This window takes the place of the one that was waiting for the next start
+            services.Session.Save(closed, null);
+            services.ClosedWindow = null;
+        }
+        SaveTabs();
+
+        var settings = services.Settings;
+        Width = Math.Clamp(settings.Current.WindowWidth, MinWidth, Math.Max(MinWidth, SystemParameters.WorkArea.Width));
+        Height = Math.Clamp(settings.Current.WindowHeight, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
+        if (settings.Current.WindowMaximized && !isPopup) WindowState = WindowState.Maximized;
+        UseOwnTitleBar();
+
+        settings.Changed += OnSettingsChanged;
+        settings.SaveFailed += OnSaveFailed;
+        services.Session.Failed += OnSessionFailed;
+        services.Library.Failed += OnLibraryFailed;
+        StateChanged += (_, _) => UpdateMargin();
+        SizeChanged += (_, e) => viewModel.IsCompact = e.NewSize.Width < CompactWidth;
+        hintTimer.Tick += (_, _) => HideFullScreenHint();
+        Deactivated += (_, _) => HideFullScreenHint();
+        UpdateMargin();
+    }
+
+    private bool IsInFullScreen => WindowStyle == WindowStyle.None;
+
+    /// <summary>Links from other programs can open here.</summary>
+    public bool TakesLinks => !isPopup && !isPrivate;
+
+    /// <summary>To find the window that the user had last.</summary>
+    public long LastUsed { get; private set; }
+
+    public void OpenLink(string url)
+    {
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        viewModel.ClosePanelCommand.Execute(null);
+        tabs.Add(url);
+    }
+
+    /// <summary>The page of the selected tab, as soon as it has its engine.</summary>
+    public Task<WebViewPage> GetStartedPageAsync() => host.GetStartedPageAsync();
+
+    public void ShowNotice(string text) => viewModel.ShowNotice(text);
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        LastUsed = Environment.TickCount64;
+    }
+
+    protected override void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+        FocusContent();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        UpdateWindowTheme();
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (HandleTabKey(key, Keyboard.Modifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+        switch (key, Keyboard.Modifiers)
+        {
+            case (Key.L, ModifierKeys.Control) or (Key.D, ModifierKeys.Alt) when !IsInFullScreen:
+                AddressBox.Focus();
+                AddressBox.SelectAll();
+                break;
+            case (Key.N, ModifierKeys.Control):
+                new BrowserWindow(services).Show();
+                break;
+            case (Key.N, ModifierKeys.Control | ModifierKeys.Shift):
+                new BrowserWindow(services, isPrivate: true).Show();
+                break;
+            case (Key.D, ModifierKeys.Control) when !IsInFullScreen:
+                EditBookmark();
+                break;
+            case (Key.Escape, ModifierKeys.None) when viewModel.IsPanelOpen && !AddressBox.IsKeyboardFocused:
+                viewModel.ClosePanelCommand.Execute(null);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private bool HandleTabKey(Key key, ModifierKeys modifiers)
+    {
+        switch (key, modifiers)
+        {
+            case (Key.W or Key.F4, ModifierKeys.Control):
+                if (tabs.State.SelectedId is { } selected) tabs.Close(selected);
+                return true;
+            case var _ when isPopup:
+                return false;
+            case (Key.T, ModifierKeys.Control):
+                tabs.Add(StartPage.Url);
+                return true;
+            case (Key.T, ModifierKeys.Control | ModifierKeys.Shift):
+                tabs.Reopen();
+                return true;
+            case (Key.Tab or Key.PageDown, ModifierKeys.Control):
+                tabs.SelectNext(1);
+                return true;
+            case (Key.Tab, ModifierKeys.Control | ModifierKeys.Shift) or (Key.PageUp, ModifierKeys.Control):
+                tabs.SelectNext(-1);
+                return true;
+            case (Key.D9 or Key.NumPad9, ModifierKeys.Control):
+                tabs.SelectAt(tabs.State.Tabs.Count - 1);
+                return true;
+            case (>= Key.D1 and <= Key.D8, ModifierKeys.Control):
+                tabs.SelectAt(key - Key.D1);
+                return true;
+            case (>= Key.NumPad1 and <= Key.NumPad8, ModifierKeys.Control):
+                tabs.SelectAt(key - Key.NumPad1);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel) return;
+        if (host.HasActiveDownloads && !services.IsEnding && !ConfirmStoppingDownloads())
+        {
+            e.Cancel = true;
+            return;
+        }
+        if (isPopup || isPrivate) return;
+        var others = OtherWindows().ToList();
+        // The last window comes back at the next start. Others were closed for good.
+        if (services.IsEnding)
+        {
+            // Everything is saved already
+        }
+        else if (others.Any(window => !window.isPrivate)) services.Session.Save(id, null);
+        else if (others.Count > 0) services.ClosedWindow = id;
+        tabs.Changed -= OnTabsChanged;
+        var state = IsInFullScreen ? stateBeforeFullScreen : WindowState;
+        var bounds = RestoreBounds;
+        services.Settings.Update(current => current with
+        {
+            WindowMaximized = state == WindowState.Maximized,
+            WindowWidth = bounds.IsEmpty ? current.WindowWidth : bounds.Width,
+            WindowHeight = bounds.IsEmpty ? current.WindowHeight : bounds.Height
+        });
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        hintTimer.Stop();
+        services.Settings.Changed -= OnSettingsChanged;
+        services.Settings.SaveFailed -= OnSaveFailed;
+        services.Session.Failed -= OnSessionFailed;
+        services.Library.Failed -= OnLibraryFailed;
+        viewModel.Dispose();
+        // The engine keeps running without this, even when the window is gone
+        host.Dispose();
+        if (isPrivate && !Application.Current.Windows.OfType<BrowserWindow>().Any(window => window != this && window.isPrivate))
+        {
+            services.Downloads.ForgetPrivate();
+            services.Blocker.ForgetPrivate();
+            services.Https.ForgetPrivate();
+        }
+    }
+
+    private void OpenInNewTab(string url)
+    {
+        // A window that a page opened has no tabs
+        if (isPopup) new BrowserWindow(services, isPrivate: isPrivate, url: url).Show();
+        else host.OpenInBackground(url);
+    }
+
+    private Task<WebViewPage> OpenPopupAsync(string url, CoreWebView2WindowFeatures features)
+    {
+        var window = new BrowserWindow(services, popupUrl: url, isPrivate: isPrivate);
+        if (features.HasSize)
+        {
+            window.Width = Math.Clamp(features.Width, MinWidth, Math.Max(MinWidth, SystemParameters.WorkArea.Width));
+            window.Height = Math.Clamp(features.Height + TitleBar.Height + Toolbar.Height, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
+        }
+        window.Show();
+        return window.GetStartedPageAsync();
+    }
+
+    private void OnTabsChanged(object? sender, EventArgs e)
+    {
+        SaveTabs();
+        if (tabs.State.Tabs.Count > 0) return;
+        Close();
+        // The user kept the window because of its downloads
+        if (host.HasActiveDownloads) tabs.Add(StartPage.Url);
+    }
+
+    private IEnumerable<BrowserWindow> OtherWindows() =>
+        Application.Current.Windows.OfType<BrowserWindow>().Where(window => window != this && !window.isPopup);
+
+    private bool ConfirmStoppingDownloads() => MessageBox.Show(
+        this, "Downloads in this window are still running. Closing it cancels them.\n\nClose the window?", "Cactus",
+        MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private void SaveTabs()
+    {
+        if (isPopup || isPrivate) return;
+        var keep = services.Settings.Current.RestoreTabs && tabs.State.Tabs.Count > 0;
+        services.Session.Save(id, keep ? tabs.State : null);
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(BrowserViewModel.IsFullScreen):
+                UpdateFullScreen();
+                break;
+            case nameof(BrowserViewModel.IsWebPageShown) or nameof(BrowserViewModel.Panel) when !AddressBox.IsKeyboardFocused:
+                FocusContentLater();
+                break;
+        }
+    }
+
+    /// <summary>After the layout, because hidden things can't have the focus.</summary>
+    private void FocusContentLater() => Dispatcher.BeginInvoke(FocusContent, DispatcherPriority.Input);
+
+    private void FocusContent()
+    {
+        switch (viewModel.Panel)
+        {
+            case AppPanel.Settings:
+                SettingsPanel.Focus();
+                break;
+            case AppPanel.Bookmarks:
+                BookmarksPanel.FocusBox();
+                break;
+            case AppPanel.History:
+                HistoryPanel.FocusBox();
+                break;
+            case AppPanel.Downloads:
+                DownloadsPanel.Focus();
+                break;
+            default:
+                if (viewModel.IsStartPage) StartView.FocusBox();
+                else host.Focus();
+                break;
+        }
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        host.SetDark(services.Settings.Current.DarkTheme);
+        host.SetStrictTracking(services.Settings.Current.StrictTracking);
+        UpdatePrivateColors();
+        UpdateWindowTheme();
+        SaveTabs();
+    }
+
+    private void OnSaveFailed(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => ShowNotice("Cactus couldn't save your settings. Check that the disk isn't full."));
+
+    private void OnSessionFailed(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => ShowNotice("Cactus couldn't save your open tabs. Check that the disk isn't full."));
+
+    private void OnLibraryFailed(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => ShowNotice("Cactus couldn't save your bookmarks or history. Check that the disk isn't full."));
+
+    private async Task ClearEngineHistoryAsync(DateTime since) => await (await host.GetStartedPageAsync()).ClearHistoryAsync(since);
+
+    private async void ReviewDownloads() => (await host.GetStartedPageAsync()).ReviewDownloads();
+
+    private void UpdatePrivateColors()
+    {
+        if (!isPrivate) return;
+        var colors = new ResourceDictionary();
+        ThemeManager.ApplyPrivate(colors, services.Settings.Current.DarkTheme);
+        // A menu is a window of its own, which only knows the colors of the app
+        foreach (var resources in new[] { Resources, MenuButton.ContextMenu!.Resources })
+        {
+            resources.MergedDictionaries.Clear();
+            resources.MergedDictionaries.Add(colors);
+        }
+    }
+
+    private void OnBookmark(object sender, RoutedEventArgs e) => EditBookmark();
+
+    private void EditBookmark()
+    {
+        if (viewModel.EditBookmark() is { } editor) ShowEditor(BookmarkButton, editor);
+    }
+
+    private void ShowEditor(UIElement target, BookmarkEditorViewModel editor)
+    {
+        SaveEditor();
+        EditorPopup.IsOpen = false;
+        Editor.DataContext = editor;
+        EditorPopup.PlacementTarget = target;
+        EditorPopup.IsOpen = true;
+        Editor.FocusName();
+    }
+
+    private async void OnSiteMenu(object sender, RoutedEventArgs e)
+    {
+        SitePopup.IsOpen = true;
+        await viewModel.LoadSitePermissionsAsync();
+    }
+
+    private void OnSiteChoice(object sender, RoutedEventArgs e) => SitePopup.IsOpen = false;
+
+    private void OnShield(object sender, RoutedEventArgs e) => ShieldPopup.IsOpen = true;
+
+    private void OnShieldChoice(object sender, RoutedEventArgs e) => ShieldPopup.IsOpen = false;
+
+    private void OnEditorClosed(object? sender, EventArgs e)
+    {
+        // This comes late, when the next editor can be open already
+        if (!EditorPopup.IsOpen) SaveEditor();
+    }
+
+    private void SaveEditor()
+    {
+        var editor = Editor.DataContext as BookmarkEditorViewModel;
+        // Each editor saves once, or it would undo later changes
+        Editor.DataContext = null;
+        editor?.Apply();
+    }
+
+    private void UseOwnTitleBar() => WindowChrome.SetWindowChrome(this, new WindowChrome
+    {
+        CaptionHeight = TitleBar.Height - 6,
+        ResizeBorderThickness = new Thickness(6),
+        // Windows keeps its own edges here. The web page would cover edges inside the window.
+        NonClientFrameEdges = NonClientFrameEdges.Left | NonClientFrameEdges.Right | NonClientFrameEdges.Bottom,
+        UseAeroCaptionButtons = false
+    });
+
+    private void UpdateFullScreen()
+    {
+        if (viewModel.IsFullScreen == IsInFullScreen) return;
+        var chrome = viewModel.IsFullScreen ? Visibility.Collapsed : Visibility.Visible;
+        TitleBar.Visibility = chrome;
+        Toolbar.Visibility = chrome;
+        LoadingLine.Visibility = chrome;
+        if (viewModel.IsFullScreen)
+        {
+            stateBeforeFullScreen = WindowState;
+            WindowChrome.SetWindowChrome(this, null);
+            // A maximized window only covers the taskbar if it is maximized again without a frame
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+            ShowFullScreenHint();
+        }
+        else
+        {
+            HideFullScreenHint();
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            ResizeMode = ResizeMode.CanResize;
+            UseOwnTitleBar();
+            WindowState = stateBeforeFullScreen;
+        }
+        UpdateMargin();
+    }
+
+    /// <summary>Without the hint, a page could cover the screen and look like something else.</summary>
+    private void ShowFullScreenHint()
+    {
+        FullScreenHintText.Text = host.Current.WantsFullScreen ? "Press Esc to leave full screen" : "Press F11 to leave full screen";
+        FullScreenHint.IsOpen = true;
+        hintTimer.Start();
+    }
+
+    private void HideFullScreenHint()
+    {
+        hintTimer.Stop();
+        FullScreenHint.IsOpen = false;
+    }
+
+    private void UpdateMargin() => Root.Margin =
+        new Thickness(0, WindowState == WindowState.Maximized && !IsInFullScreen ? MaximizedOverhang : 0, 0, 0);
+
+    private void UpdateWindowTheme()
+    {
+        var dark = services.Settings.Current.DarkTheme ? 1 : 0;
+        // Older Windows versions don't know this and keep the light frame
+        _ = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, UseImmersiveDarkMode, ref dark, sizeof(int));
+    }
+
+    private void OnAddressFocused(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // Closing the context menu brings the focus back, and must not undo what was typed
+        if (e.OldFocus is System.Windows.Controls.MenuItem or System.Windows.Controls.ContextMenu) return;
+        viewModel.StartEditing();
+        AddressBox.SelectAll();
+    }
+
+    private void OnAddressLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (AddressBox.ContextMenu?.IsOpen != true) viewModel.StopEditing();
+    }
+
+    /// <summary>The first click selects the whole address, so typing replaces it.</summary>
+    private void OnAddressPressed(object sender, MouseButtonEventArgs e)
+    {
+        if (AddressBox.IsKeyboardFocusWithin) return;
+        AddressBox.Focus();
+        e.Handled = true;
+    }
+
+    private void OnAddressKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        if (e.Key == Key.Enter) viewModel.GoCommand.Execute(null);
+        else viewModel.StopEditing();
+        FocusContent();
+        e.Handled = true;
+    }
+
+    private void OnMenu(object sender, RoutedEventArgs e)
+    {
+        MenuButton.ContextMenu!.PlacementTarget = MenuButton;
+        MenuButton.ContextMenu.Placement = PlacementMode.Bottom;
+        MenuButton.ContextMenu.IsOpen = true;
+    }
+
+    private void OnNewTab(object sender, RoutedEventArgs e) => tabs.Add(StartPage.Url);
+
+    private void OnNewWindow(object sender, RoutedEventArgs e) => new BrowserWindow(services).Show();
+
+    private void OnNewPrivateWindow(object sender, RoutedEventArgs e) => new BrowserWindow(services, isPrivate: true).Show();
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private const int UseImmersiveDarkMode = 20;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+}

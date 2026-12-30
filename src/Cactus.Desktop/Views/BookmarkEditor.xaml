@@ -1,0 +1,50 @@
+<UserControl x:Class="Cactus.Desktop.Views.BookmarkEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="300">
+    <StackPanel>
+        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="12,4,12,10" />
+        <TextBox x:Name="NameBox" Style="{StaticResource SearchBox}" Tag="Name" Padding="14,0" AutomationProperties.Name="Name"
+                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+        <StackPanel Visibility="{Binding HasPlace, Converter={StaticResource VisibleIf}}">
+            <TextBlock Text="Folder" Foreground="{DynamicResource QuietText}" FontSize="12" Margin="12,12,12,4" />
+            <ListBox ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder}" MaxHeight="190" Background="Transparent" BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Folder">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Shape" Background="Transparent" CornerRadius="9" Padding="12,7">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Hover}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentContainer}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource OnAccentContainer}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" Margin="{Binding Depth, Converter={StaticResource Indent}}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+        <DockPanel Margin="0,8,0,0" LastChildFill="False">
+            <Button Style="{StaticResource TextButton}" Content="Remove" Click="OnRemove" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Done" Click="OnDone" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

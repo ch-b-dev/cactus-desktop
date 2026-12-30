@@ -1,0 +1,38 @@
+namespace Cactus.Core;
+
+public sealed record AppSettings
+{
+    public string SearchEngineId { get; init; } = SearchEngine.DuckDuckGo.Id;
+    public string AccentColorId { get; init; } = AccentColor.Cactus.Id;
+    public bool DarkTheme { get; init; } = true;
+    public bool RestoreTabs { get; init; } = true;
+    /// <summary>Opens pages with encryption, and asks before it opens one without.</summary>
+    public bool HttpsFirst { get; init; } = true;
+
+    /// <summary>Microsoft's tracking protection also blocks things that some sites need.</summary>
+    public bool StrictTracking { get; init; }
+
+    public bool BlockAds { get; init; } = true;
+
+    // The file can have been edited by hand, so nothing may be missing afterwards
+
+    /// <summary>Sites where nothing is blocked.</summary>
+    public IReadOnlyList<string> AllowedSites { get; init => field = value ?? []; } = [];
+
+    /// <summary>Addresses of filter lists that the user added.</summary>
+    public IReadOnlyList<string> CustomLists { get; init => field = value ?? []; } = [];
+
+    /// <summary>Filter rules that the user wrote, one per line.</summary>
+    public string OwnRules { get; init => field = value ?? ""; } = "";
+
+    /// <summary>Minutes until a tab that nobody looks at goes to sleep. Zero means never.</summary>
+    public int SleepAfterMinutes { get; init => field = Math.Max(0, value); } = 15;
+
+    public double WindowWidth { get; init; } = 1200;
+    public double WindowHeight { get; init; } = 800;
+    public bool WindowMaximized { get; init; }
+
+    public SearchEngine GetSearchEngine() => SearchEngine.FromId(SearchEngineId);
+
+    public AccentColor GetAccentColor() => AccentColor.FromId(AccentColorId);
+}

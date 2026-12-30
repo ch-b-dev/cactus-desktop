@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Cactus</AssemblyName>
+    <ApplicationIcon>Assets\cactus.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Compiled before, so it starts faster. This counts for "publish" only. -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cactus.Tests" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="..\Cactus.AdBlock\Cactus.AdBlock.csproj" />
+    <ProjectReference Include="..\Cactus.Browser\Cactus.Browser.csproj" />
+    <ProjectReference Include="..\Cactus.Core\Cactus.Core.csproj" />
+  </ItemGroup>
+</Project>

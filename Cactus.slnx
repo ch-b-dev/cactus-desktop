@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cactus.AdBlock/Cactus.AdBlock.csproj" />
+    <Project Path="src/Cactus.Core/Cactus.Core.csproj" />
+    <Project Path="src/Cactus.Browser/Cactus.Browser.csproj" />
+    <Project Path="src/Cactus.Desktop/Cactus.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cactus.Tests/Cactus.Tests.csproj" />
+  </Folder>
+</Solution>

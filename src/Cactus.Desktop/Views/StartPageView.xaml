@@ -1,0 +1,42 @@
+<UserControl x:Class="Cactus.Desktop.Views.StartPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Style="{StaticResource AppPage}">
+    <UserControl.Resources>
+        <Style x:Key="PrivateText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource QuietText}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="LineHeight" Value="21" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel VerticalAlignment="Center" MaxWidth="600" Margin="24,0,24,80">
+        <Viewbox Width="72" Height="72">
+            <Canvas Width="24" Height="24">
+                <Path Style="{StaticResource Icon}" Data="{StaticResource CactusArms}" Stroke="{DynamicResource Accent}" StrokeThickness="2.8" />
+                <Path Data="{StaticResource CactusBody}" Fill="{DynamicResource Accent}" />
+            </Canvas>
+        </Viewbox>
+        <TextBlock Text="Cactus" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,24" />
+        <StackPanel Visibility="{Binding IsPrivate, Converter={StaticResource VisibleIf}}" Margin="12,0,12,24">
+            <TextBlock Text="Private window" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,8" />
+            <TextBlock Style="{StaticResource PrivateText}"
+                       Text="Cactus doesn't save these pages in your history. Cookies and sign-ins are deleted when you close the last private window." />
+            <TextBlock Style="{StaticResource PrivateText}"
+                       Text="Downloaded files and bookmarks stay on this PC. The sites you visit, your internet provider and the owner of your network can still see what you do." />
+        </StackPanel>
+        <Grid>
+            <TextBox x:Name="Box" Style="{StaticResource SearchBox}" Height="52" FontSize="16" Padding="50,0,20,0"
+                     Tag="Search or type an address" AutomationProperties.Name="Search"
+                     Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding GoFromStartPageCommand}" />
+                </TextBox.InputBindings>
+            </TextBox>
+            <Viewbox Width="20" Height="20" HorizontalAlignment="Left" Margin="20,0" IsHitTestVisible="False">
+                <Path Style="{StaticResource Icon}" Data="{StaticResource SearchIcon}" Stroke="{DynamicResource QuietText}" />
+            </Viewbox>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,6 @@
+easylist.txt and easyprivacy.txt are shortened copies of EasyList and EasyPrivacy,
+by the EasyList authors (https://easylist.to/), used under the
+Creative Commons Attribution-ShareAlike 3.0 Unported licence
+(https://creativecommons.org/licenses/by-sa/3.0/).
+
+Changed: comments and rules that Cactus can't use were removed.
