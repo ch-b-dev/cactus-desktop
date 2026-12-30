@@ -12,6 +12,9 @@ public sealed record PermissionRow(SavedPermission Saved)
     public string Site => Uri.TryCreate(Saved.Origin, UriKind.Absolute, out var uri) ? uri.Authority : Saved.Origin;
     public string Name => SitePermissionText.Name(Saved.Permission);
     public string State => Saved.IsAllowed ? "Allowed" : "Blocked";
+
+    /// <summary>What screen readers say.</summary>
+    public override string ToString() => $"{Site}, {Name}, {State}";
 }
 
 /// <summary>The part of the settings about encryption, permissions, cookies and what sites saved.</summary>

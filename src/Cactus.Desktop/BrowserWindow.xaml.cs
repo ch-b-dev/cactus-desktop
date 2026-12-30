@@ -11,6 +11,7 @@ using Cactus.Core;
 using Cactus.Core.Storage;
 using Cactus.Core.Tabs;
 using Cactus.Desktop.ViewModels;
+using Cactus.Desktop.Views;
 using Microsoft.Web.WebView2.Core;
 
 namespace Cactus.Desktop;
@@ -51,7 +52,8 @@ public partial class BrowserWindow : Window
         host.PrivateWindowRequested += link => new BrowserWindow(services, isPrivate: true, url: link).Show();
         host.PageChanged += (tab, page) => row.UpdatePage(tab, page.IsLoading, page.Icon);
         viewModel = new BrowserViewModel(
-            host.Current, services.Settings, services.Library, services.Downloads, services.Blocker, new SiteData(host.GetStartedPageAsync), isPrivate,
+            host.Current, services.Settings, services.Library, services.Downloads, services.Blocker, new SiteData(host.GetStartedPageAsync),
+            services.Suggestions, services.Updates, isPrivate,
             OpenInNewTab, ClearEngineHistoryAsync, ReviewDownloads, SystemBrowser.Open);
         viewModel.PropertyChanged += OnViewModelChanged;
         // First, or the strip would get the data of the window for a moment
@@ -103,6 +105,10 @@ public partial class BrowserWindow : Window
         SizeChanged += (_, e) => viewModel.IsCompact = e.NewSize.Width < CompactWidth;
         hintTimer.Tick += (_, _) => HideFullScreenHint();
         Deactivated += (_, _) => HideFullScreenHint();
+        // Popups stay where they are when the window goes elsewhere
+        Deactivated += (_, _) => viewModel.CloseSuggestions();
+        LocationChanged += (_, _) => viewModel.CloseSuggestions();
+        SizeChanged += (_, _) => viewModel.CloseSuggestions();
         UpdateMargin();
     }
 
@@ -113,6 +119,10 @@ public partial class BrowserWindow : Window
 
     /// <summary>To find the window that the user had last.</summary>
     public long LastUsed { get; private set; }
+
+    public bool IsPrivate => isPrivate;
+
+    public bool HasActiveDownloads => host.HasActiveDownloads;
 
     public void OpenLink(string url)
     {
@@ -501,6 +511,8 @@ public partial class BrowserWindow : Window
         AddressBox.Focus();
         e.Handled = true;
     }
+
+    private void OnAddressKeyFirst(object sender, KeyEventArgs e) => SuggestionsPopup.HandleKey(AddressBox, viewModel.AddressSuggestions, e);
 
     private void OnAddressKey(object sender, KeyEventArgs e)
     {

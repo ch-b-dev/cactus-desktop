@@ -12,6 +12,11 @@ public sealed record AppSettings
     /// <summary>Microsoft's tracking protection also blocks things that some sites need.</summary>
     public bool StrictTracking { get; init; }
 
+    /// <summary>Sends what the user types to the search engine, for suggestions. Never from private windows.</summary>
+    public bool SuggestSearches { get; init; } = true;
+
+    public bool CheckForUpdates { get; init; } = true;
+
     public bool BlockAds { get; init; } = true;
 
     // The file can have been edited by hand, so nothing may be missing afterwards

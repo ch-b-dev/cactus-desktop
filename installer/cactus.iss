@@ -70,8 +70,25 @@ Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueN
 
 [Run]
 Filename: "{app}\Cactus.exe"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
+; After an update that Cactus started itself. The names are the same as in AppUpdate.cs.
+Filename: "{app}\Cactus.exe"; Parameters: "{code:Arguments}"; Flags: nowait skipifnotsilent; Check: Relaunches
 
 [Code]
+function Relaunches: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then Result := True;
+end;
+
+function Arguments(Unused: String): String;
+begin
+  Result := ExpandConstant('{param:DATAFOLDER|}');
+  if Result <> '' then Result := '"--data-folder=' + Result + '"';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Data: String;

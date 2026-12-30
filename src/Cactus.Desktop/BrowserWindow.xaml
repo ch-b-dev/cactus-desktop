@@ -171,7 +171,7 @@
                 <TextBox x:Name="AddressBox" Tag="Search or type an address" Padding="38,0,76,0" Height="36"
                          Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Address"
                          GotKeyboardFocus="OnAddressFocused" LostKeyboardFocus="OnAddressLeft"
-                         PreviewMouseLeftButtonDown="OnAddressPressed" KeyDown="OnAddressKey">
+                         PreviewMouseLeftButtonDown="OnAddressPressed" PreviewKeyDown="OnAddressKeyFirst" KeyDown="OnAddressKey">
                     <TextBox.Style>
                         <Style TargetType="TextBox" BasedOn="{StaticResource SearchBox}">
                             <Style.Triggers>
@@ -315,6 +315,7 @@
             <views:BookmarksView x:Name="BookmarksPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Bookmarks}}" />
             <views:HistoryView x:Name="HistoryPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.History}}" />
             <views:DownloadsView x:Name="DownloadsPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Downloads}}" />
+            <views:SuggestionsPopup x:Name="AddressPopup" DataContext="{Binding AddressSuggestions}" PlacementTarget="{Binding ElementName=AddressBox}" />
             <Popup x:Name="EditorPopup" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade" Closed="OnEditorClosed">
                 <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16" Padding="10">
                     <views:BookmarkEditor x:Name="Editor" />

@@ -364,7 +364,8 @@ public sealed class TabHostTests : IDisposable
             environment,
             new SettingsService(new SettingsStore(Path.Combine(folder, "settings.json")), new AppSettings()),
             new SessionService(Path.Combine(folder, "browser.db"), TimeSpan.Zero),
-            library, new DownloadService(library), blocker, new HttpsFirst(), new IdSource());
+            library, new DownloadService(library), blocker, new HttpsFirst(), new IdSource(),
+            new SearchSuggestions(new FakeWeb()), FakeWeb.NoUpdates());
         var panel = new Grid();
         var window = new Window
         {

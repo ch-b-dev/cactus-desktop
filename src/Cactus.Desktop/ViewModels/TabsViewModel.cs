@@ -15,6 +15,9 @@ public sealed partial class TabViewModel(long id) : ObservableObject
 
     public long Id { get; } = id;
 
+    /// <summary>What screen readers say.</summary>
+    public override string ToString() => Title;
+
     [ObservableProperty]
     public partial string Title { get; private set; } = "";
 
@@ -75,6 +78,9 @@ public sealed partial class GroupViewModel(long id) : ObservableObject
     private static readonly SolidColorBrush[] Brushes = [.. GroupColor.All.Select(ThemeManager.ToBrush)];
 
     public long Id { get; } = id;
+
+    /// <summary>What screen readers say.</summary>
+    public override string ToString() => FullName;
 
     /// <summary>What the title shows. An unnamed open group only shows its color.</summary>
     [ObservableProperty]

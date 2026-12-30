@@ -4,13 +4,15 @@ using Cactus.Core;
 using Cactus.Core.Library;
 using Cactus.Core.Storage;
 using Cactus.Core.Tabs;
+using Cactus.Core.Updates;
 
 namespace Cactus.Desktop;
 
 /// <summary>What all windows share.</summary>
 public sealed record BrowserServices(
     BrowserEnvironment Environment, SettingsService Settings, SessionService Session, LibraryService Library,
-    DownloadService Downloads, AdBlocker Blocker, HttpsFirst Https, IdSource Ids)
+    DownloadService Downloads, AdBlocker Blocker, HttpsFirst Https, IdSource Ids,
+    SearchSuggestions Suggestions, UpdateService Updates)
 {
     /// <summary>Windows is shutting down and closes the windows, so all of them must come back later.</summary>
     public bool IsEnding { get; set; }

@@ -15,5 +15,8 @@ public sealed record AppFolders(string Root)
     /// <summary>Downloaded filter lists.</summary>
     public string Filters => Path.Combine(Root, "Filters");
 
+    /// <summary>The installer of a new version, until it has run.</summary>
+    public string Updates => Path.Combine(Root, "Updates");
+
     public string Settings => Path.Combine(Root, "settings.json");
 }

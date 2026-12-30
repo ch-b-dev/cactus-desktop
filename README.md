@@ -6,7 +6,7 @@ A lightweight, privacy-focused browser for Windows, made with C#, WPF and Micros
 
 For Windows 10 (1809 or later) and 11, 64-bit. The installer isn't signed, so SmartScreen warns about it: choose **More info** and **Run anyway** if you trust this source.
 
-**State: all 7 phases are built, version 0.7.0.** Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
+**State: all 7 phases are built, version 0.7.1.** Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
 
 ## Build
 
@@ -45,6 +45,8 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 - The user can delete the data of one site, of Google, or of all sites. For that, Cactus goes through the names and domains of the cookies. It never reads, keeps or shows their values.
 - Links to other apps are left to the question of WebView2, except for parts of Windows that attackers use, which are never opened.
 - An installed Cactus can be chosen as the default browser, but only by the user in the Windows settings. Links from other programs open in a normal window, never in a private one. Only `http` and `https` are accepted, and nothing in a link can act as a command line option.
+- Search suggestions send what the user types to the chosen search engine, without cookies. Private windows never do that, complete addresses aren't sent, and it can be switched off. Suggestions from bookmarks and history stay on the PC.
+- An installed Cactus asks GitHub once a day for a new version, unless that is switched off, and only installs it when the user says so. It refuses an installer without a valid signature of the key in `AppUpdate.cs`, or with another version than announced.
 
 ## Development
 
@@ -59,6 +61,7 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 - `tools/make-installer.ps1 -Test` makes an installer with other names, which doesn't touch an installed Cactus.
 - The WebView2 control closes the whole window when a page closes itself. `WebViewPage.KeepWindowOpen` removes that private handler. After an update of the WebView2 package, run `TabHostTests` to see if it still works.
 - `tools/make-icon.ps1` draws the app icon.
+- For a release, run `tools/make-installer.ps1` and then `tools/sign-installer.sh <installer>`, and publish the `.exe` and the `.exe.sig` in a release with the tag `v<version>`. The private key isn't in this repository. Without it, installed copies can't be updated.
 
 ## Measured
 

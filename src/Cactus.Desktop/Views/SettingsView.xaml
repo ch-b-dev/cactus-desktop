@@ -45,6 +45,11 @@
             <ListBox Style="{StaticResource Choices}" ItemsSource="{Binding SearchEngines}" SelectedItem="{Binding Engine}"
                      DisplayMemberPath="Name" AutomationProperties.Name="Search engine" />
 
+            <TextBlock Style="{StaticResource Heading}" Text="Search suggestions" />
+            <ListBox Style="{StaticResource Choices}" ItemsSource="{Binding SuggestionOptions}" SelectedItem="{Binding Suggestions}"
+                     DisplayMemberPath="Name" AutomationProperties.Name="Search suggestions" />
+            <TextBlock Style="{StaticResource Paragraph}" Margin="0,10,0,0" Text="{Binding SuggestionText}" />
+
             <TextBlock Style="{StaticResource Heading}" Text="When Cactus starts" />
             <ListBox Style="{StaticResource Choices}" ItemsSource="{Binding StartupOptions}" SelectedItem="{Binding Startup}"
                      DisplayMemberPath="Name" AutomationProperties.Name="When Cactus starts" />
@@ -163,6 +168,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+            </StackPanel>
+
+            <StackPanel DataContext="{Binding Updates}" Visibility="{Binding IsSupported, Converter={StaticResource VisibleIf}}">
+                <TextBlock Style="{StaticResource Heading}" Text="Updates" />
+                <ListBox Style="{StaticResource Choices}" ItemsSource="{Binding Options}" SelectedItem="{Binding Option}"
+                         DisplayMemberPath="Name" AutomationProperties.Name="Updates" />
+                <TextBlock Style="{StaticResource Paragraph}" Margin="0,10,0,4" Text="{Binding Text}" AutomationProperties.LiveSetting="Polite" />
+                <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Content="{Binding ButtonText}" Command="{Binding RunCommand}" />
             </StackPanel>
 
             <TextBlock Style="{StaticResource Heading}" Text="Privacy" />

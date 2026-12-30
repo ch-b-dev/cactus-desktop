@@ -17,6 +17,8 @@ public sealed class BrowserViewModelTests : IDisposable
     private readonly SettingsService settings;
     private readonly FakeSiteData siteData = new();
     private readonly AdBlocker blocker = new(new FilterStore(Path.Combine(Path.GetTempPath(), "cactus-no-lists"), new HttpClient()));
+    private readonly FakeWeb web = new();
+    private readonly Cactus.Core.Updates.UpdateService updates = FakeWeb.NoUpdates();
     private readonly BrowserViewModel viewModel;
 
     public BrowserViewModelTests()
@@ -26,7 +28,7 @@ public sealed class BrowserViewModelTests : IDisposable
         settings.Changed += (_, _) => ApplyBlocking();
         ApplyBlocking();
         current.SwitchTo(page);
-        viewModel = new BrowserViewModel(current, settings, library, new DownloadService(library), blocker, siteData, isPrivate: false, inNewTab.Add, _ => Task.CompletedTask, () => { }, url =>
+        viewModel = new BrowserViewModel(current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, isPrivate: false, inNewTab.Add, _ => Task.CompletedTask, () => { }, url =>
         {
             opened.Add(url);
             return true;
@@ -66,7 +68,7 @@ public sealed class BrowserViewModelTests : IDisposable
         page.Show("https://www.news.com/story");
         var library = await LibraryService.LoadAsync(null);
         using var hidden = new BrowserViewModel(
-            current, settings, library, new DownloadService(library), blocker, siteData, isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
+            current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
         hidden.ToggleBlockingHereCommand.Execute(null);
         Assert.False(hidden.IsBlockingHere);
         Assert.True(viewModel.IsBlockingHere);
@@ -145,10 +147,37 @@ public sealed class BrowserViewModelTests : IDisposable
         page.Show(StartPage.Url);
         var library = await LibraryService.LoadAsync(null);
         using var later = new BrowserViewModel(
-            current, settings, library, new DownloadService(library), blocker, siteData, isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
+            current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
         Assert.True(later.IsStartPageShown);
         later.OpenPanelCommand.Execute(AppPanel.History);
         Assert.False(later.IsPanelOpen);
+    }
+
+    [Fact]
+    public async Task TypingSuggestsButThePageItselfDoesNot()
+    {
+        page.Show("https://example.com/page");
+        viewModel.StartEditing();
+        Assert.Empty(web.Asked);
+        web.Answers["https://duckduckgo.com/ac/?type=list&q=cact"] = """["cact",["example.com"]]"""u8.ToArray();
+        viewModel.Address = "cact";
+        for (var i = 0; i < 100 && !viewModel.AddressSuggestions.IsOpen; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        viewModel.AddressSuggestions.Move(1);
+        Assert.Equal("example.com", viewModel.Address);
+        viewModel.GoCommand.Execute(null);
+        // A suggested search stays a search, also when it looks like an address
+        Assert.Equal("https://duckduckgo.com/?q=example.com", page.Url);
+        Assert.False(viewModel.AddressSuggestions.IsOpen);
+    }
+
+    [Fact]
+    public void ScreenReadersHearTheTitlesOfTabs()
+    {
+        var tabs = new Cactus.Core.Tabs.TabList(new Cactus.Core.Tabs.IdSource());
+        var tab = tabs.Add("https://example.com/");
+        tabs.Update(tab.Id, tab.Url, "Cactus care");
+        tabs.AddToNewGroup(tab.Id, "Plants", 0);
+        Assert.Equal(["Plants, 1 tab", "Cactus care"], new TabsViewModel(tabs).Items.Select(item => item.ToString()));
     }
 
     [Fact]

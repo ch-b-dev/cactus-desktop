@@ -2,6 +2,7 @@ using Cactus.AdBlock;
 using System.Reflection;
 using System.Windows.Media;
 using Cactus.Core;
+using Cactus.Core.Updates;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -19,10 +20,11 @@ public sealed record AccentOption(AccentColor Color)
     public Brush Brush { get; } = ThemeManager.ToBrush(Rgb.Parse(Color.Hex));
 }
 
-public sealed partial class SettingsViewModel(SettingsService settings, AdBlocker blocker, SecurityViewModel security) : ObservableObject, IDisposable
+public sealed partial class SettingsViewModel(SettingsService settings, AdBlocker blocker, SecurityViewModel security, UpdateService updates) : ObservableObject, IDisposable
 {
     public BlockingViewModel Blocking { get; } = new(settings, blocker);
     public SecurityViewModel Security => security;
+    public UpdatesViewModel Updates { get; } = new(settings, updates);
 
     public IReadOnlyList<ThemeOption> Themes { get; } = [new("Dark", true), new("Light", false)];
     public IReadOnlyList<StartupOption> StartupOptions { get; } = [new("Open the tabs from last time", true), new("Open the start page", false)];
@@ -86,6 +88,19 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         }
     }
 
+    public IReadOnlyList<SwitchOption> SuggestionOptions { get; } = [new("On", true), new("Off", false)];
+
+    public SwitchOption? Suggestions
+    {
+        get => SuggestionOptions.First(option => option.IsOn == settings.Current.SuggestSearches);
+        set
+        {
+            if (value is not null) settings.Update(current => current with { SuggestSearches = value.IsOn });
+        }
+    }
+
+    public string SuggestionText => $"Cactus sends what you type to {settings.Current.GetSearchEngine().Name} while you type, but never from private windows. Suggestions from your bookmarks and history stay on this PC, also when this is off.";
+
     /// <summary>Another window can have changed the settings.</summary>
     public void Refresh()
     {
@@ -94,9 +109,16 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         OnPropertyChanged(nameof(Engine));
         OnPropertyChanged(nameof(Startup));
         OnPropertyChanged(nameof(Sleep));
+        OnPropertyChanged(nameof(Suggestions));
+        OnPropertyChanged(nameof(SuggestionText));
+        Updates.Refresh();
         Blocking.Refresh();
         Security.Refresh();
     }
 
-    public void Dispose() => Blocking.Dispose();
+    public void Dispose()
+    {
+        Blocking.Dispose();
+        Updates.Dispose();
+    }
 }

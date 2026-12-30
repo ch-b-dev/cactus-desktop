@@ -19,6 +19,7 @@ public sealed partial class DownloadRow(Download download) : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanTryAgain))]
     public partial bool CanResume { get; set; }
 
+    public override string ToString() => Name;
     public string Name => Download.FileName;
     public bool IsActive => Download.IsActive;
     public bool IsHeld => Download.IsHeld;

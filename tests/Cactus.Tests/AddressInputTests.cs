@@ -5,7 +5,7 @@ namespace Cactus.Tests;
 /// <summary>The same cases as AddressInputTest in Cactus for Android.</summary>
 public class AddressInputTests
 {
-    private static readonly SearchEngine Engine = new("TEST", "Test", "https://s/", "https://s/?q=");
+    private static readonly SearchEngine Engine = new("TEST", "Test", "https://s/", "https://s/?q=", "");
 
     [Theory]
     [InlineData("")]

@@ -1,6 +1,7 @@
 <UserControl x:Class="Cactus.Desktop.Views.StartPageView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Cactus.Desktop.Views"
              Style="{StaticResource AppPage}">
     <UserControl.Resources>
         <Style x:Key="PrivateText" TargetType="TextBlock">
@@ -28,7 +29,7 @@
         </StackPanel>
         <Grid>
             <TextBox x:Name="Box" Style="{StaticResource SearchBox}" Height="52" FontSize="16" Padding="50,0,20,0"
-                     Tag="Search or type an address" AutomationProperties.Name="Search"
+                     Tag="Search or type an address" AutomationProperties.Name="Search" PreviewKeyDown="OnKey" LostKeyboardFocus="OnLeft"
                      Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}">
                 <TextBox.InputBindings>
                     <KeyBinding Key="Enter" Command="{Binding GoFromStartPageCommand}" />
@@ -37,6 +38,7 @@
             <Viewbox Width="20" Height="20" HorizontalAlignment="Left" Margin="20,0" IsHitTestVisible="False">
                 <Path Style="{StaticResource Icon}" Data="{StaticResource SearchIcon}" Stroke="{DynamicResource QuietText}" />
             </Viewbox>
+            <views:SuggestionsPopup DataContext="{Binding StartSuggestions}" PlacementTarget="{Binding ElementName=Box}" />
         </Grid>
     </StackPanel>
 </UserControl>

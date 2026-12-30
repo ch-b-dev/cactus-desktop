@@ -11,6 +11,9 @@ public sealed record BookmarkRow(BookmarkFolder? Folder, Bookmark? Bookmark, int
     public bool IsFolder => Folder is not null;
     public string Name => Folder?.Name ?? Bookmark!.Name;
     public string Details => Folder is null ? AddressInput.ToDisplay(Bookmark!.Url) : Count == 1 ? "1 bookmark" : $"{Count} bookmarks";
+
+    /// <summary>What screen readers say.</summary>
+    public override string ToString() => Name;
 }
 
 public sealed partial class BookmarksViewModel : ObservableObject, IDisposable

@@ -4,12 +4,19 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cactus.Desktop.ViewModels;
 
-public sealed record HistoryDay(string Name);
+public sealed record HistoryDay(string Name)
+{
+    /// <summary>What screen readers say.</summary>
+    public override string ToString() => Name;
+}
 
 public sealed record HistoryRow(HistoryEntry Entry, string Time)
 {
     public string Name => Entry.Name;
     public string Address => AddressInput.ToDisplay(Entry.Url);
+
+    /// <summary>What screen readers say.</summary>
+    public override string ToString() => Name;
 }
 
 public enum HistoryRange

@@ -2,6 +2,7 @@ using Cactus.AdBlock;
 using Cactus.Browser;
 using Cactus.Core;
 using Cactus.Core.Library;
+using Cactus.Core.Updates;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -28,7 +29,9 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     private readonly AdBlocker blocker;
     private readonly ISiteData siteData;
     private readonly Func<string, bool> openInSystemBrowser;
+    private readonly UpdateService updates;
     private bool editing;
+    private bool quiet;
     private bool userWantsFullScreen;
     private string shownUrl = "";
 
@@ -36,8 +39,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <param name="clearEngineHistory">Clears what the engine remembers about visited pages since that time.</param>
     /// <param name="reviewDownloads">Opens the warning of the engine about files that it holds back.</param>
     public BrowserViewModel(
-        CurrentPage page, SettingsService settings, LibraryService library, DownloadService downloads, AdBlocker blocker, ISiteData siteData, bool isPrivate,
-        Action<string> openInNewTab, Func<DateTime, Task> clearEngineHistory, Action reviewDownloads, Func<string, bool> openInSystemBrowser)
+        CurrentPage page, SettingsService settings, LibraryService library, DownloadService downloads, AdBlocker blocker, ISiteData siteData, SearchSuggestions suggestions,
+        UpdateService updates, bool isPrivate, Action<string> openInNewTab, Func<DateTime, Task> clearEngineHistory, Action reviewDownloads, Func<string, bool> openInSystemBrowser)
     {
         this.library = library;
         this.blocker = blocker;
@@ -50,8 +53,12 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         this.page = page;
         this.settings = settings;
         this.openInSystemBrowser = openInSystemBrowser;
-        Settings = new SettingsViewModel(settings, blocker, new SecurityViewModel(settings, siteData, isPrivate, page.Reload));
+        Settings = new SettingsViewModel(settings, blocker, new SecurityViewModel(settings, siteData, isPrivate, page.Reload), updates);
         settings.Changed += OnSettingsChanged;
+        this.updates = updates;
+        updates.Changed += OnUpdateChanged;
+        AddressSuggestions = new SuggestionsViewModel(library, settings, suggestions, isPrivate, text => SetQuietly(() => Address = text), OpenSuggestion);
+        StartSuggestions = new SuggestionsViewModel(library, settings, suggestions, isPrivate, text => SetQuietly(() => StartText = text), OpenSuggestion);
         page.Changed += (_, _) => Update();
         page.Failed += (_, problem) => ShowProblem(problem);
         page.Switched += (_, _) => OnSwitched();
@@ -80,6 +87,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public BookmarksViewModel Bookmarks { get; }
     public HistoryViewModel History { get; }
     public DownloadsViewModel Downloads { get; }
+    public SuggestionsViewModel AddressSuggestions { get; }
+    public SuggestionsViewModel StartSuggestions { get; }
 
     [ObservableProperty]
     public partial string Address { get; set; } = "";
@@ -171,6 +180,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         settings.Changed -= OnSettingsChanged;
+        updates.Changed -= OnUpdateChanged;
+        CloseSuggestions();
         Settings.Dispose();
         library.BookmarksChanged -= OnBookmarksChanged;
         Bookmarks.Dispose();
@@ -185,23 +196,31 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public void StartEditing()
     {
         editing = true;
-        Address = IsStartPage ? "" : page.Url;
+        SetQuietly(() => Address = IsStartPage ? "" : page.Url);
     }
 
     /// <summary>Shows the address of the page again.</summary>
     public void StopEditing()
     {
         editing = false;
+        AddressSuggestions.Close();
         ShowAddress();
+    }
+
+    /// <summary>The lists don't follow the window when it moves.</summary>
+    public void CloseSuggestions()
+    {
+        AddressSuggestions.Close();
+        StartSuggestions.Close();
     }
 
     public void ShowNotice(string text) => Notice = new Notice(text);
 
     [RelayCommand]
-    private void Go() => OpenTyped(Address);
+    private void Go() => OpenTyped(Address, AddressSuggestions);
 
     [RelayCommand]
-    private void GoFromStartPage() => OpenTyped(StartText);
+    private void GoFromStartPage() => OpenTyped(StartText, StartSuggestions);
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void Back()
@@ -329,9 +348,15 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     private bool CanGoForward() => page.CanGoForward;
 
-    private void OpenTyped(string text)
+    private void OpenTyped(string text, SuggestionsViewModel suggestions)
     {
-        if (AddressInput.ToUrl(text, settings.Current.GetSearchEngine()) is not { } url) return;
+        if ((suggestions.Selected?.Url ?? AddressInput.ToUrl(text, settings.Current.GetSearchEngine())) is not { } url) return;
+        OpenSuggestion(url);
+    }
+
+    private void OpenSuggestion(string url)
+    {
+        CloseSuggestions();
         editing = false;
         Open(url);
     }
@@ -342,6 +367,39 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         if (page.Navigate(url)) return true;
         Notice = new Notice("Cactus can't open this address.");
         return false;
+    }
+
+    partial void OnAddressChanged(string value)
+    {
+        if (editing && !quiet) _ = AddressSuggestions.TypeAsync(value);
+    }
+
+    partial void OnStartTextChanged(string value)
+    {
+        if (!quiet) _ = StartSuggestions.TypeAsync(value);
+    }
+
+    /// <summary>Only what the user types asks for suggestions.</summary>
+    private void SetQuietly(Action change)
+    {
+        quiet = true;
+        change();
+        quiet = false;
+    }
+
+    private void OnUpdateChanged(object? sender, EventArgs e)
+    {
+        // The settings show everything themselves. Elsewhere, only what the user has to know or decide.
+        if (Panel == AppPanel.Settings) return;
+        switch (updates.State.Status)
+        {
+            case UpdateStatus.Available when Notice is null:
+                Notice = new Notice(UpdatesViewModel.TextOf(updates.State)!, "Update", () => _ = updates.InstallAsync());
+                break;
+            case UpdateStatus.InstallFailed:
+                Notice = new Notice(UpdatesViewModel.TextOf(updates.State)!);
+                break;
+        }
     }
 
     partial void OnPanelChanged(AppPanel value)

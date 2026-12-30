@@ -1,0 +1,45 @@
+<Popup x:Class="Cactus.Desktop.Views.SuggestionsPopup"
+       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       AllowsTransparency="True" Placement="Bottom" VerticalOffset="4" Focusable="False" IsOpen="{Binding IsOpen, Mode=OneWay}"
+       Width="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource Self}}">
+    <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16" Padding="6">
+        <!-- Nothing here takes the focus, so the user can go on typing -->
+        <ItemsControl ItemsSource="{Binding Items}" Focusable="False" AutomationProperties.Name="Suggestions">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Focusable="False" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Shape" Background="Transparent" CornerRadius="10" Padding="10,8">
+                                    <DockPanel>
+                                        <Viewbox Width="15" Height="15" Margin="0,0,12,0">
+                                            <Path x:Name="Picture" Style="{StaticResource Icon}" Data="{StaticResource GlobeIcon}" Stroke="{DynamicResource QuietText}" />
+                                        </Viewbox>
+                                        <TextBlock TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text}" FontSize="14">
+                                            <Run x:Name="Name" Text="{Binding Detail, Mode=OneWay}" /><Run x:Name="Space" Text="   " /><Run x:Name="Address" Text="{Binding Text, Mode=OneWay}" Foreground="{DynamicResource QuietText}" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSearch}" Value="True">
+                                        <Setter TargetName="Picture" Property="Data" Value="{StaticResource SearchIcon}" />
+                                        <Setter TargetName="Space" Property="Text" Value="" />
+                                        <Setter TargetName="Address" Property="Foreground" Value="{DynamicResource Text}" />
+                                    </DataTrigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Field}" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentContainer}" />
+                                    </DataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Border>
+</Popup>

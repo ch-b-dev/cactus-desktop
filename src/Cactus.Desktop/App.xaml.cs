@@ -7,6 +7,7 @@ using Cactus.Core;
 using Cactus.Core.Library;
 using Cactus.Core.Storage;
 using Cactus.Core.Tabs;
+using Cactus.Core.Updates;
 using Microsoft.Web.WebView2.Core;
 
 namespace Cactus.Desktop;
@@ -16,6 +17,7 @@ public partial class App : Application
     private SingleInstance? instance;
     private BrowserServices? services;
     private AdBlocker? blocker;
+    private AppFolders folders = AppFolders.Default;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -44,7 +46,7 @@ public partial class App : Application
     {
         // A second folder is a completely separate browser, for example for tests
         var options = StartOptions.Parse(args);
-        var folders = options.DataFolder is { } other ? new AppFolders(Path.GetFullPath(other)) : AppFolders.Default;
+        if (options.DataFolder is { } other) folders = new AppFolders(Path.GetFullPath(other));
         instance = new SingleInstance(folders.Root);
         if (!instance.IsFirst)
         {
@@ -65,7 +67,7 @@ public partial class App : Application
         var https = new HttpsFirst { IsEnabled = settings.Current.HttpsFirst };
         settings.Changed += (_, _) => https.IsEnabled = settings.Current.HttpsFirst;
         // The lists load in the background, while the rest starts
-        blocker = new AdBlocker(new FilterStore(folders.Filters, MakeListClient()));
+        blocker = new AdBlocker(new FilterStore(folders.Filters, MakeClient()));
         ApplyBlocking();
         settings.Changed += (_, _) => ApplyBlocking();
         void ApplyBlocking() => blocker.Apply(new BlockSettings(
@@ -77,7 +79,8 @@ public partial class App : Application
         settings.Changed += (_, _) => ThemeManager.Apply(Resources, settings.Current);
         ThemeManager.Apply(Resources, settings.Current);
 
-        services = new BrowserServices(environment, settings, session, library, new DownloadService(library), blocker, https, new IdSource(HighestId(saved)));
+        services = new BrowserServices(environment, settings, session, library, new DownloadService(library), blocker, https, new IdSource(HighestId(saved)),
+            new SearchSuggestions(), AppUpdate.Create(folders, MakeClient(), InstallUpdate));
         SessionEnding += (_, _) => services.IsEnding = true;
         if (!settings.Current.RestoreTabs)
         {
@@ -90,6 +93,21 @@ public partial class App : Application
         if (!library.IsAvailable)
             ((BrowserWindow)MainWindow).ShowNotice("Cactus can't read its saved data. Tabs, bookmarks and history from now on won't be kept.");
         _ = instance.ListenAsync(text => OpenLink(StartOptions.ToLink(text)));
+        _ = services.Updates.KeepUpToDateAsync(() => settings.Current.CheckForUpdates);
+    }
+
+    /// <summary>Closes Cactus, so that the installer can replace it. False if the user wants to wait.</summary>
+    private bool InstallUpdate(string installer)
+    {
+        var windows = Windows.OfType<BrowserWindow>().ToList();
+        if (windows.Any(window => window.IsPrivate || window.HasActiveDownloads) && MessageBox.Show(
+                "Cactus closes for the update. Private windows and running downloads don't come back.\n\nUpdate now?", "Cactus",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return false;
+        AppUpdate.Start(installer, folders);
+        // Now all windows count as open, and come back
+        services!.IsEnding = true;
+        Shutdown();
+        return true;
     }
 
     /// <summary>Another program opened a link, or Cactus was started again without one.</summary>
@@ -120,7 +138,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static HttpClient MakeListClient()
+    private static HttpClient MakeClient()
     {
         var client = new HttpClient();
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Cactus-Desktop");
