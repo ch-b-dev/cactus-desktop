@@ -12,7 +12,7 @@
 AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#Version}
-AppPublisher=ch-b-dev
+AppPublisher=ch-b_dev
 VersionInfoVersion={#Version}
 DefaultDirName={localappdata}\Programs\{#AppName}
 DisableProgramGroupPage=yes

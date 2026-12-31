@@ -315,7 +315,7 @@
                     </Viewbox>
                     <StackPanel>
                         <TextBlock Style="{StaticResource SwitchName}" Text="{Binding Version, StringFormat=Cactus Desktop {0}}" />
-                        <TextBlock Style="{StaticResource Paragraph}" Text="Made by ch-b-dev" />
+                        <TextBlock Style="{StaticResource Paragraph}" Text="Made by ch-b_dev" />
                         <TextBlock Style="{StaticResource Paragraph}" Margin="0"
                                    Text="EasyList and EasyPrivacy are made by the EasyList authors (easylist.to) and used under the CC BY-SA 3.0 licence. Rules that Cactus can't use were removed." />
                     </StackPanel>

@@ -6,18 +6,22 @@ using Cactus.Desktop.ViewModels;
 
 namespace Cactus.Tests;
 
-public sealed class SuggestionTests : IDisposable
+public sealed class SuggestionTests : IAsyncDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("cactus-suggest-").FullName;
     private readonly FakeWeb web = new();
     private readonly List<string> opened = [];
     private readonly SettingsService settings;
+    private readonly List<LibraryService> libraries = [];
     private string shown = "";
 
     public SuggestionTests() => settings = new SettingsService(new SettingsStore(Path.Combine(folder, "s.json")), new AppSettings());
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        // Both write in the background, and an open file stops the clean-up
+        await settings.FlushAsync();
+        await Task.WhenAll(libraries.Select(library => library.FlushAsync()));
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         Directory.Delete(folder, true);
     }
@@ -25,6 +29,7 @@ public sealed class SuggestionTests : IDisposable
     private async Task<SuggestionsViewModel> MakeAsync(bool isPrivate = false)
     {
         var library = await LibraryService.LoadAsync(BrowserDatabase.Open(Path.Combine(folder, "b.db")));
+        libraries.Add(library);
         library.SetBookmarks(BookmarkState.Empty.Put(new Bookmark("https://cactus.example/care", "Cactus care", 1)));
         library.AddVisit("https://visited.example/cactus", "Visited", 1);
         library.AddVisit("https://cactus.example/care", "Cactus care", 2);
