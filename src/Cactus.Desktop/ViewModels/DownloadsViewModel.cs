@@ -23,7 +23,8 @@ public sealed partial class DownloadRow(Download download) : ObservableObject
     public string Name => Download.FileName;
     public bool IsActive => Download.IsActive;
     public bool IsHeld => Download.IsHeld;
-    public bool IsRunning => Download.State == DownloadState.Running && !IsHeld;
+    public bool IsWaiting => Download.IsWaiting;
+    public bool IsRunning => Download.State == DownloadState.Running && !IsHeld && !IsWaiting;
     public bool IsDone => Download.State == DownloadState.Done;
     public bool IsEnded => !Download.IsActive;
     public bool CanTryAgain => Download.State is DownloadState.Failed or DownloadState.Cancelled && !CanResume && AddressInput.IsWebUrl(Download.Url);
@@ -40,6 +41,7 @@ public sealed partial class DownloadRow(Download download) : ObservableObject
             return Download.State switch
             {
                 DownloadState.Running when IsHeld => "Held back: Microsoft SmartScreen doesn't know this file as safe" + site,
+                DownloadState.Running when IsWaiting => $"Waiting for the connection · {progress}{site}",
                 DownloadState.Running => progress + site,
                 DownloadState.Paused => $"Paused · {progress}{site}",
                 DownloadState.Done => received + site,
@@ -161,9 +163,9 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
         {
             if (i == Rows.Count || Rows[i].Download.Id != shown[i].Id) Rows.Insert(i, new DownloadRow(shown[i]));
             Rows[i].Download = shown[i];
-            Rows[i].CanResume = shown[i].State is DownloadState.Paused or DownloadState.Failed && downloads.CanResume(shown[i].Id);
+            Rows[i].CanResume = (shown[i].IsWaiting || shown[i].State is DownloadState.Paused or DownloadState.Failed) && downloads.CanResume(shown[i].Id);
         }
-        var running = shown.Where(item => item.State == DownloadState.Running && !item.IsHeld).ToList();
+        var running = shown.Where(item => item.State == DownloadState.Running && !item.IsHeld && !item.IsWaiting).ToList();
         IsEmpty = Rows.Count == 0;
         IsRunning = running.Count > 0;
         IsButtonShown |= shown.Any(item => item.IsActive);

@@ -16,9 +16,10 @@ public enum DownloadState
 /// <param name="Total">In bytes, or -1 when the server didn't say.</param>
 /// <param name="Started">In milliseconds since 1970.</param>
 /// <param name="IsHeld">The file is there, but the safety check wants the user to decide. It isn't saved.</param>
+/// <param name="IsWaiting">The connection broke, and the download goes on when it is back. It isn't saved.</param>
 /// <param name="IsPrivate">Only in memory, and forgotten with the last private window.</param>
 public sealed record Download(
-    long Id, string Url, string Path, DownloadState State, long Received, long Total, long Started, bool IsPrivate = false, bool IsHeld = false)
+    long Id, string Url, string Path, DownloadState State, long Received, long Total, long Started, bool IsPrivate = false, bool IsHeld = false, bool IsWaiting = false)
 {
     // Windows runs these, so they aren't opened with a single click
     private static readonly HashSet<string> Programs = new(StringComparer.OrdinalIgnoreCase)
