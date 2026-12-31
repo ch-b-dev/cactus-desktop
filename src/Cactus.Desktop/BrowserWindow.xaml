@@ -135,6 +135,7 @@
                         <MenuItem Header="New window" InputGestureText="Ctrl+N" Click="OnNewWindow" />
                         <MenuItem Header="New private window" InputGestureText="Ctrl+Shift+N" Click="OnNewPrivateWindow" />
                         <Separator />
+                        <MenuItem Header="Find anything" InputGestureText="Ctrl+K" Click="OnFindAnything" />
                         <MenuItem Header="Bookmarks" InputGestureText="Ctrl+Shift+O"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Bookmarks}" />
                         <MenuItem x:Name="BookmarksBarItem" Header="{Binding BookmarksBarText}" InputGestureText="Ctrl+Shift+B" Command="{Binding ToggleBookmarksBarCommand}" />
@@ -355,6 +356,7 @@
             <views:HistoryView x:Name="HistoryPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.History}}" />
             <views:DownloadsView x:Name="DownloadsPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Downloads}}" />
             <views:SuggestionsPopup x:Name="AddressPopup" DataContext="{Binding AddressSuggestions}" PlacementTarget="{Binding ElementName=AddressBox}" />
+            <views:CommandBox x:Name="Commands" PlacementTarget="{Binding ElementName=Root}" />
             <Popup x:Name="EditorPopup" HorizontalOffset="-12" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade" Closed="OnEditorClosed">
                 <ContentControl Style="{StaticResource PopupCard}">
                     <views:BookmarkEditor x:Name="Editor" />

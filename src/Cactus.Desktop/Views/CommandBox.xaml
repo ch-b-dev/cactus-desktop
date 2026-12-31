@@ -1,0 +1,62 @@
+<Popup x:Class="Cactus.Desktop.Views.CommandBox"
+       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       xmlns:vm="clr-namespace:Cactus.Desktop.ViewModels"
+       AllowsTransparency="True" Placement="Custom" PopupAnimation="Fade" StaysOpen="True" Focusable="False">
+    <ContentControl Style="{StaticResource PopupCard}" Width="624">
+        <StackPanel>
+            <TextBox x:Name="Box" Style="{StaticResource CardBox}" Height="44" Padding="16,0" FontSize="15" Tag="Find a tab, bookmark, page or command"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Find a tab, bookmark, page or command"
+                     PreviewKeyDown="OnKey" LostKeyboardFocus="OnLeft" />
+            <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0">
+                <!-- Nothing here takes the focus, so the user can go on typing -->
+                <ItemsControl x:Name="List" ItemsSource="{Binding Items}" Focusable="False" AutomationProperties.Name="Results">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Focusable="False" Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" AutomationProperties.Name="{Binding}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Shape" Background="Transparent" CornerRadius="10" Padding="12,9">
+                                            <DockPanel>
+                                                <Viewbox Width="15" Height="15" Margin="0,0,12,0">
+                                                    <Path x:Name="Picture" Style="{StaticResource Icon}" Data="{StaticResource GlobeIcon}" Stroke="{DynamicResource QuietText}" />
+                                                </Viewbox>
+                                                <TextBlock x:Name="Keys" DockPanel.Dock="Right" Text="{Binding Detail}" Foreground="{DynamicResource QuietText}" FontSize="12"
+                                                           MaxWidth="240" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:CommandKind.Tab}">
+                                                <Setter TargetName="Picture" Property="Data" Value="{StaticResource TabIcon}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:CommandKind.Command}">
+                                                <Setter TargetName="Picture" Property="Data" Value="{StaticResource CommandIcon}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:CommandKind.Bookmark}">
+                                                <Setter TargetName="Picture" Property="Data" Value="{StaticResource BookmarkIcon}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:CommandKind.History}">
+                                                <Setter TargetName="Picture" Property="Data" Value="{StaticResource HistoryIcon}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:CommandKind.Search}">
+                                                <Setter TargetName="Picture" Property="Data" Value="{StaticResource SearchIcon}" />
+                                            </DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Field}" />
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentContainer}" />
+                                            </DataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+    </ContentControl>
+</Popup>

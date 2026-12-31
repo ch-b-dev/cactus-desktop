@@ -30,6 +30,7 @@ public partial class BrowserWindow : Window
     private readonly TabList tabs;
     private readonly TabHost host;
     private readonly BrowserViewModel viewModel;
+    private readonly CommandBoxViewModel commandBox;
     private readonly DispatcherTimer hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private WindowState stateBeforeFullScreen;
 
@@ -70,6 +71,9 @@ public partial class BrowserWindow : Window
         BookmarksRow.Opened += FocusContentLater;
         BookmarksRow.HideWanted += () => viewModel.ToggleBookmarksBarCommand.Execute(null);
         BookmarksRow.AllWanted += () => viewModel.OpenPanelCommand.Execute(AppPanel.Bookmarks);
+        commandBox = new CommandBoxViewModel(services.Library, services.Settings, isPrivate, CollectCommands, OpenHere);
+        Commands.DataContext = commandBox;
+        Commands.Left += FocusContentLater;
         Editor.Done += (_, _) => EditorPopup.IsOpen = false;
         Editor.Cancelled += (_, _) =>
         {
@@ -117,9 +121,9 @@ public partial class BrowserWindow : Window
         hintTimer.Tick += (_, _) => HideFullScreenHint();
         Deactivated += (_, _) => HideFullScreenHint();
         // Popups stay where they are when the window goes elsewhere
-        Deactivated += (_, _) => viewModel.CloseSuggestions();
-        LocationChanged += (_, _) => viewModel.CloseSuggestions();
-        SizeChanged += (_, _) => viewModel.CloseSuggestions();
+        Deactivated += (_, _) => ClosePopups();
+        LocationChanged += (_, _) => ClosePopups();
+        SizeChanged += (_, _) => ClosePopups();
         UpdateMargin();
     }
 
@@ -185,6 +189,9 @@ public partial class BrowserWindow : Window
                 break;
             case (Key.N, ModifierKeys.Control | ModifierKeys.Shift):
                 new BrowserWindow(services, isPrivate: true).Show();
+                break;
+            case (Key.K, ModifierKeys.Control):
+                FindAnything();
                 break;
             case (Key.D, ModifierKeys.Control) when !IsInFullScreen:
                 EditBookmark();
@@ -397,6 +404,94 @@ public partial class BrowserWindow : Window
             resources.MergedDictionaries.Clear();
             resources.MergedDictionaries.Add(colors);
         }
+    }
+
+    private void ClosePopups()
+    {
+        viewModel.CloseSuggestions();
+        commandBox.Close();
+    }
+
+    private void OpenHere(string url)
+    {
+        viewModel.Open(url);
+        FocusContentLater();
+    }
+
+    private void OnFindAnything(object sender, RoutedEventArgs e) =>
+        // Later, because the closing menu takes the keyboard back
+        Dispatcher.BeginInvoke(commandBox.Open, DispatcherPriority.Background);
+
+    private void FindAnything()
+    {
+        if (commandBox.IsOpen)
+        {
+            commandBox.Close();
+            FocusContentLater();
+        }
+        else
+        {
+            commandBox.Open();
+        }
+    }
+
+    /// <summary>The open tabs, the current one last, and everything that the menus and keys can do.</summary>
+    private IReadOnlyList<CommandItem> CollectCommands()
+    {
+        var items = new List<CommandItem>();
+        if (!isPopup)
+        {
+            foreach (var tab in tabs.State.Tabs.OrderBy(tab => tab.Id == tabs.State.SelectedId))
+            {
+                var isStart = tab.Url == StartPage.Url;
+                var address = isStart ? "" : AddressInput.ToDisplay(tab.Url);
+                items.Add(new CommandItem(CommandKind.Tab, isStart ? "New tab" : string.IsNullOrWhiteSpace(tab.Title) ? address : tab.Title, address, () =>
+                {
+                    viewModel.ClosePanelCommand.Execute(null);
+                    tabs.Select(tab.Id);
+                    FocusContentLater();
+                }));
+            }
+            Add("New tab", "Ctrl+T", () => tabs.Add(StartPage.Url));
+        }
+        void Add(string name, string keys, Action run, string words = "") => items.Add(new CommandItem(CommandKind.Command, name, keys, run, words));
+        void AddFor(string name, string keys, System.Windows.Input.ICommand command, object? parameter = null, string words = "")
+        {
+            if (command.CanExecute(parameter)) Add(name, keys, () => command.Execute(parameter), words);
+        }
+
+        AddFor("Settings", "Ctrl+,", viewModel.OpenPanelCommand, AppPanel.Settings, "options preferences theme color search engine blocking privacy security update");
+        AddFor("Downloads", "Ctrl+J", viewModel.OpenPanelCommand, AppPanel.Downloads, "files");
+        if (!isPrivate) AddFor("History", "Ctrl+H", viewModel.OpenPanelCommand, AppPanel.History, "visited clear delete");
+        AddFor("Bookmarks", "Ctrl+Shift+O", viewModel.OpenPanelCommand, AppPanel.Bookmarks, "favorites");
+        Add("New window", "Ctrl+N", () => new BrowserWindow(services).Show());
+        Add("New private window", "Ctrl+Shift+N", () => new BrowserWindow(services, isPrivate: true).Show(), "incognito");
+        if (!isPopup && tabs.CanReopen) Add("Reopen closed tab", "Ctrl+Shift+T", () => tabs.Reopen());
+        if (tabs.State.SelectedId is { } selected)
+        {
+            Add(host.IsMuted(selected) ? "Unmute tab" : "Mute tab", "Ctrl+M", () => host.ToggleMute(selected), "sound audio volume speaker");
+            if (!isPopup && tabs.State.Tabs.Count > 1) Add("Close other tabs", "", () => tabs.CloseOthers(selected));
+            Add("Close tab", "Ctrl+W", () => tabs.Close(selected));
+        }
+        if (viewModel.CanBookmark)
+        {
+            Add(viewModel.IsBookmarked ? "Edit bookmark" : "Bookmark this page", "Ctrl+D", () => Dispatcher.BeginInvoke(EditBookmark, DispatcherPriority.Background), "add save favorite");
+            AddFor("Add to start page", "", viewModel.AddShortcutCommand, words: "shortcut");
+        }
+        AddFor("Back", "Alt+Left", viewModel.BackCommand);
+        AddFor("Forward", "Alt+Right", viewModel.ForwardCommand);
+        AddFor("Home", "Alt+Home", viewModel.HomeCommand, words: "start page");
+        if (viewModel.IsWebPageShown)
+        {
+            AddFor("Reload", "F5", viewModel.ReloadOrStopCommand, words: "refresh");
+            AddFor("Zoom in", "Ctrl++", viewModel.ZoomInCommand, words: "bigger larger");
+            AddFor("Zoom out", "Ctrl+-", viewModel.ZoomOutCommand, words: "smaller");
+            if (viewModel.IsZoomed) AddFor("Reset zoom", "Ctrl+0", viewModel.ResetZoomCommand);
+        }
+        AddFor("Full screen", "F11", viewModel.ToggleFullScreenCommand);
+        if (!isPrivate && !isPopup) AddFor(viewModel.BookmarksBarText, "Ctrl+Shift+B", viewModel.ToggleBookmarksBarCommand);
+        Add(viewModel.IsDark ? "Use the light theme" : "Use the dark theme", "", () => services.Settings.Update(current => current with { DarkTheme = !current.DarkTheme }), "night day color mode");
+        return items;
     }
 
     private void OnBookmark(object sender, RoutedEventArgs e) => EditBookmark();

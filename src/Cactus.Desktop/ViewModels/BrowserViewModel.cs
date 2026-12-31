@@ -391,7 +391,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         Open(url);
     }
 
-    private bool Open(string url)
+    public bool Open(string url)
     {
         Panel = AppPanel.None;
         if (page.Navigate(url)) return true;
