@@ -219,6 +219,34 @@ public sealed class TabHostTests : IDisposable
     }
 
     [Fact]
+    public async Task ATabIsMutedAndStaysMuted() => await RunAsync(async (tabs, host, _) =>
+    {
+        var later = tabs.Add(address + "later", inBackground: true);
+        var tab = tabs.Add(address + "sound");
+        var heard = new List<(bool Playing, bool Muted)>();
+        host.PageChanged += (id, page) =>
+        {
+            if (id == tab.Id) heard.Add((page.IsPlayingAudio, page.IsMuted));
+        };
+        var sound = await GetPageAsync(host, "sound");
+        // Muted first, so the test makes no noise
+        host.ToggleMute(tab.Id);
+        Assert.True(sound.View.CoreWebView2.IsMuted);
+        await ClickAsync(sound, "{ const c = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.start(); } 0");
+        await WaitAsync(() => heard.Contains((true, true)));
+        host.Current.Navigate(address + "next");
+        await WaitAsync(() => host.Current.Title == "next");
+        Assert.True(sound.View.CoreWebView2.IsMuted && host.IsMuted(tab.Id));
+        host.ToggleMute(tab.Id);
+        Assert.False(sound.View.CoreWebView2.IsMuted);
+
+        // A tab without an engine remembers it
+        host.ToggleMute(later.Id);
+        tabs.Select(later.Id);
+        Assert.True((await GetPageAsync(host, "later")).View.CoreWebView2.IsMuted);
+    });
+
+    [Fact]
     public async Task ADownloadOutlivesItsTab() => await RunAsync(async (tabs, host, window) =>
     {
         tabs.Add(address + "stays");

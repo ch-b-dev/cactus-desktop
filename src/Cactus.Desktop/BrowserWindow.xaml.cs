@@ -50,7 +50,9 @@ public partial class BrowserWindow : Window
         var row = new TabsViewModel(tabs);
         host = new TabHost(Pages, services, tabs, OpenPopupAsync, isPopup, isPrivate);
         host.PrivateWindowRequested += link => new BrowserWindow(services, isPrivate: true, url: link).Show();
-        host.PageChanged += (tab, page) => row.UpdatePage(tab, page.IsLoading, page.Icon);
+        host.PageChanged += (tab, page) => row.UpdatePage(
+            tab, page.IsLoading, page.Icon, page.IsMuted ? TabSound.Muted : page.IsPlayingAudio ? TabSound.Playing : TabSound.None);
+        row.MuteWanted += host.ToggleMute;
         viewModel = new BrowserViewModel(
             host.Current, services.Settings, services.Library, services.Downloads, services.Blocker, new SiteData(host.GetStartedPageAsync),
             services.Suggestions, services.Updates, services.Icons, isPrivate,
@@ -207,6 +209,9 @@ public partial class BrowserWindow : Window
                 return false;
             case (Key.T, ModifierKeys.Control):
                 tabs.Add(StartPage.Url);
+                return true;
+            case (Key.M, ModifierKeys.Control):
+                if (tabs.State.SelectedId is { } muted) host.ToggleMute(muted);
                 return true;
             case (Key.T, ModifierKeys.Control | ModifierKeys.Shift):
                 tabs.Reopen();

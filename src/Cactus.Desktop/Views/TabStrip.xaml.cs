@@ -148,6 +148,7 @@ public partial class TabStrip : UserControl
         }
 
         Add("Duplicate", () => tabs.Add(tab.Url, parentId: id));
+        Add(Model.IsMuted(id) ? "Unmute tab" : "Mute tab", () => Model.ToggleMuteCommand.Execute(id), id == tabs.State.SelectedId ? "Ctrl+M" : null);
         Add("New group", () => EditGroup(tabs.AddToNewGroup(id, "", Model.NextColor()).Id));
         foreach (var group in tabs.State.Groups.Where(group => group.Id != tab.GroupId))
             Add($"Move to {(group.Name.Length > 0 ? group.Name : $"tab group {tabs.State.Groups.IndexOf(group) + 1}")}", () => tabs.SetGroup(id, group.Id));

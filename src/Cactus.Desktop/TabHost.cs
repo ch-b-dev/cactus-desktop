@@ -80,6 +80,13 @@ public sealed class TabHost : IDisposable
         foreach (var page in pages.Values) page.SetStrictTracking(strict);
     }
 
+    public bool IsMuted(long tab) => pages.TryGetValue(tab, out var page) && page.IsMuted;
+
+    public void ToggleMute(long tab)
+    {
+        if (pages.TryGetValue(tab, out var page)) page.IsMuted = !page.IsMuted;
+    }
+
     internal bool IsAsleep(long tab) => pages[tab].IsAsleep;
 
     /// <summary>Looks for pages that were hidden for long enough. A page that a site wakes up goes back to sleep the next time.</summary>

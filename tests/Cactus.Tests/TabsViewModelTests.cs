@@ -63,6 +63,21 @@ public class TabsViewModelTests
     }
 
     [Fact]
+    public void ATabShowsItsSoundAndAsksToMute()
+    {
+        var a = tabs.Add("https://a/");
+        var asked = new List<long>();
+        row.MuteWanted += asked.Add;
+        row.UpdatePage(a.Id, false, null, TabSound.Playing);
+        Assert.Equal(TabSound.Playing, ((TabViewModel)row.Items[0]).Sound);
+        Assert.False(row.IsMuted(a.Id));
+        row.ToggleMuteCommand.Execute(a.Id);
+        Assert.Equal([a.Id], asked);
+        row.UpdatePage(a.Id, false, null, TabSound.Muted);
+        Assert.True(row.IsMuted(a.Id));
+    }
+
+    [Fact]
     public void NewGroupsGetDifferentColors()
     {
         var colors = Enumerable.Range(0, 6).Select(i => tabs.AddToNewGroup(tabs.Add($"https://{i}/").Id, "", row.NextColor()).Color);

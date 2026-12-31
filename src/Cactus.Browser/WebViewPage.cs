@@ -87,6 +87,22 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
     public string? InsecureUrl { get; private set; }
     public PermissionQuestion? Question => questions.TryPeek(out var question) ? question : null;
 
+    /// <summary>The page makes sound, or would if it wasn't muted.</summary>
+    public bool IsPlayingAudio { get; private set; }
+
+    /// <summary>Stays with the tab, also when it opens another site.</summary>
+    public bool IsMuted
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (core is not null) core.IsMuted = value;
+            RaiseChanged();
+        }
+    }
+
     /// <summary>The icon of the site as PNG.</summary>
     public byte[]? Icon { get; private set; }
 
@@ -147,6 +163,7 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
         KeepWindowOpen(View, core);
         SetStrictTracking(strictTracking);
         SetDark(dark);
+        core.IsMuted = IsMuted;
 
         // Also without ad blocking, because of pages that must not be asked for without encryption
         core.AddWebResourceRequestedFilter("http://*", CoreWebView2WebResourceContext.Document, CoreWebView2WebResourceRequestSourceKinds.Document);
@@ -225,6 +242,11 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
             if (core?.Source == visited) Retitled?.Invoke(this, EventArgs.Empty);
         };
         core.ContainsFullScreenElementChanged += (_, _) => RaiseChanged();
+        core.IsDocumentPlayingAudioChanged += (_, _) =>
+        {
+            IsPlayingAudio = core?.IsDocumentPlayingAudio ?? false;
+            RaiseChanged();
+        };
         core.FaviconChanged += OnFaviconChanged;
         View.ZoomFactorChanged += (_, _) => RaiseChanged();
         core.WindowCloseRequested += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);

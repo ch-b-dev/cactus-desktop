@@ -9,6 +9,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Cactus.Desktop.ViewModels;
 
+public enum TabSound
+{
+    None,
+    Playing,
+    Muted
+}
+
 public sealed partial class TabViewModel(long id) : ObservableObject
 {
     private byte[]? iconData;
@@ -31,6 +38,9 @@ public sealed partial class TabViewModel(long id) : ObservableObject
     [ObservableProperty]
     public partial ImageSource? Icon { get; private set; }
 
+    [ObservableProperty]
+    public partial TabSound Sound { get; private set; }
+
     /// <summary>The color of the group, or null.</summary>
     [ObservableProperty]
     public partial Brush? GroupBrush { get; private set; }
@@ -44,9 +54,10 @@ public sealed partial class TabViewModel(long id) : ObservableObject
         GroupBrush = group is null ? null : GroupViewModel.BrushOf(group.Color);
     }
 
-    public void UpdatePage(bool isLoading, byte[]? icon)
+    public void UpdatePage(bool isLoading, byte[]? icon, TabSound sound)
     {
         IsLoading = isLoading;
+        Sound = sound;
         if (icon == iconData) return;
         iconData = icon;
         Icon = icon is null ? null : Decode(icon);
@@ -125,10 +136,15 @@ public sealed partial class TabsViewModel : ObservableObject
     /// <summary>Tabs and group titles in the order of the row. The tabs of a closed group are missing.</summary>
     public ObservableCollection<ObservableObject> Items { get; } = [];
 
-    public void UpdatePage(long id, bool isLoading, byte[]? icon)
+    /// <summary>The user wants to switch the sound of a tab on or off.</summary>
+    public event Action<long>? MuteWanted;
+
+    public void UpdatePage(long id, bool isLoading, byte[]? icon, TabSound sound = TabSound.None)
     {
-        if (known.TryGetValue(id, out var item)) ((TabViewModel)item).UpdatePage(isLoading, icon);
+        if (known.TryGetValue(id, out var item)) ((TabViewModel)item).UpdatePage(isLoading, icon, sound);
     }
+
+    public bool IsMuted(long id) => known.TryGetValue(id, out var item) && item is TabViewModel { Sound: TabSound.Muted };
 
     /// <summary>The color that the fewest groups have, so a new group looks different.</summary>
     public int NextColor() => Enumerable.Range(0, GroupColor.All.Length)
@@ -144,6 +160,9 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseTab(long id) => Tabs.Close(id);
+
+    [RelayCommand]
+    private void ToggleMute(long id) => MuteWanted?.Invoke(id);
 
     [RelayCommand]
     private void ReopenTab() => Tabs.Reopen();

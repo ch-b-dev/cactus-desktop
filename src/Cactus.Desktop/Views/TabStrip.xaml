@@ -40,6 +40,17 @@
                                 </DataTemplate>
                             </Button.ContentTemplate>
                         </Button>
+                        <Button x:Name="SoundButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,-2,0"
+                                Content="{StaticResource SoundIcon}" Focusable="False" ToolTip="Mute tab (Ctrl+M)" AutomationProperties.Name="Mute tab" Visibility="Collapsed"
+                                Command="{Binding DataContext.ToggleMuteCommand, ElementName=Self}" CommandParameter="{Binding Id}">
+                            <Button.ContentTemplate>
+                                <DataTemplate>
+                                    <Viewbox Width="15" Height="15">
+                                        <Path Style="{StaticResource Icon}" Data="{Binding}" StrokeThickness="2.2" />
+                                    </Viewbox>
+                                </DataTemplate>
+                            </Button.ContentTemplate>
+                        </Button>
                         <Grid x:Name="IconPlace" DockPanel.Dock="Left" Width="16" Height="16">
                             <Viewbox x:Name="Globe">
                                 <Path Style="{StaticResource Icon}" Data="{StaticResource GlobeIcon}" Stroke="{DynamicResource QuietText}" />
@@ -85,6 +96,30 @@
                         <StopStoryboard BeginStoryboardName="Turning" />
                     </DataTrigger.ExitActions>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Sound}" Value="{x:Static vm:TabSound.Playing}">
+                    <Setter TargetName="SoundButton" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Sound}" Value="{x:Static vm:TabSound.Muted}">
+                    <Setter TargetName="SoundButton" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="SoundButton" Property="Content" Value="{StaticResource SoundOffIcon}" />
+                    <Setter TargetName="SoundButton" Property="ToolTip" Value="Unmute tab (Ctrl+M)" />
+                    <Setter TargetName="SoundButton" Property="AutomationProperties.Name" Value="Unmute tab" />
+                </DataTrigger>
+                <!-- A narrow tab only has room for one of them -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Tag, ElementName=Tab}" Value="Narrow" />
+                        <Condition Binding="{Binding Sound}" Value="{x:Static vm:TabSound.Playing}" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="IconPlace" Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Tag, ElementName=Tab}" Value="Narrow" />
+                        <Condition Binding="{Binding Sound}" Value="{x:Static vm:TabSound.Muted}" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="IconPlace" Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter TargetName="Shape" Property="Background" Value="{DynamicResource SelectedTab}" />
                     <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Text}" />
