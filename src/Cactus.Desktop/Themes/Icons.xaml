@@ -10,6 +10,7 @@
     <Geometry x:Key="GlobeIcon">M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3,12 H21 M12,3 C16,7 16,17 12,21 C8,17 8,7 12,3</Geometry>
     <Geometry x:Key="LoadingIcon">M12,4 A8,8 0 0 1 20,12</Geometry>
     <Geometry x:Key="MenuIcon">M12,4.5 V5.5 M12,11.5 V12.5 M12,18.5 V19.5</Geometry>
+    <Geometry x:Key="MoreIcon">M6,6 L12,12 L6,18 M13,6 L19,12 L13,18</Geometry>
     <Geometry x:Key="SearchIcon">M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 M15.5,15.5 L20,20</Geometry>
     <Geometry x:Key="ShieldIcon">M12,3 L19,6 V11.5 C19,16 16,19.5 12,21 C8,19.5 5,16 5,11.5 V6 Z</Geometry>
     <Geometry x:Key="ShieldOffIcon">M12,3 L19,6 V11.5 C19,16 16,19.5 12,21 C8,19.5 5,16 5,11.5 V6 Z M4,3 L20,21</Geometry>

@@ -101,6 +101,36 @@ public sealed class LibraryTests : IDisposable
         Assert.NotNull(bookmarks.EmptyText);
     }
 
+    [Fact]
+    public async Task TheBarShowsTheTopAndKeepsItsPlaces()
+    {
+        var library = await LibraryService.LoadAsync(null);
+        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, _ => { }, new SiteIcons());
+        Assert.True(bookmarks.IsBarEmpty);
+        library.SetBookmarks(BookmarkState.Empty.AddFolder("Work", null, out var work)
+            .Put(new Bookmark("https://old.example/", "Old", 1)).Put(new Bookmark("https://new.example/", "New", 2))
+            .Put(new Bookmark("https://inside.example/", "Inside", 3, work.Id)));
+        Assert.Equal(["Work", "Old", "New"], bookmarks.BarRows.Select(row => row.Name));
+        Assert.Equal(["Inside"], bookmarks.RowsIn(work.Id).Select(row => row.Name));
+        // The list opening a folder, or a change inside one, doesn't touch the bar
+        var shown = bookmarks.BarRows;
+        bookmarks.Open(bookmarks.Rows[0], inNewTab: false);
+        library.SetBookmarks(library.Bookmarks.Put(new Bookmark("https://other.example/", "", 4, work.Id)));
+        Assert.Same(shown, bookmarks.BarRows);
+        bookmarks.AddFolder(null);
+        Assert.Equal(["New folder", "Work", "Old", "New"], bookmarks.BarRows.Select(row => row.Name));
+    }
+
+    [Fact]
+    public async Task TheBarStaysSmallWithManyBookmarks()
+    {
+        var library = await LibraryService.LoadAsync(null);
+        library.SetBookmarks(BookmarkState.Create(Enumerable.Range(1, 500).Select(i => new Bookmark($"https://{i}.example/", "", i)), []));
+        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, _ => { }, new SiteIcons());
+        Assert.Equal(100, bookmarks.BarRows.Count);
+        Assert.Equal(500, bookmarks.RowsIn(null).Count);
+    }
+
     // The bookmarks file. The first example is the same as in the tests of Cactus for Android.
 
     private const string Chrome =

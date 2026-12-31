@@ -114,6 +114,13 @@
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
+                    <Border Style="{StaticResource Line}" Margin="0,8,0,0" />
+                    <CheckBox Style="{StaticResource SwitchLine}" IsChecked="{Binding ShowBookmarksBar}" AutomationProperties.Name="Bookmarks bar">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SwitchName}" Text="Bookmarks bar" />
+                            <TextBlock Style="{StaticResource SwitchText}" Text="Shows your bookmarks and folders below the address, but never in private windows. Ctrl+Shift+B switches it too." />
+                        </StackPanel>
+                    </CheckBox>
                 </StackPanel>
             </Border>
 

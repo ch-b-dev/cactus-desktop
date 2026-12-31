@@ -49,6 +49,9 @@ public sealed record BookmarkState(ImmutableDictionary<string, Bookmark> Bookmar
     /// <summary>Newest first, as on Android.</summary>
     public IEnumerable<Bookmark> BookmarksIn(long? folder) => NewestFirst(Bookmarks.Values.Where(bookmark => bookmark.FolderId == folder));
 
+    /// <summary>Oldest first, so nothing moves when a bookmark is added.</summary>
+    public IEnumerable<Bookmark> BookmarksInOldestFirst(long? folder) => BookmarksIn(folder).Reverse();
+
     public IEnumerable<Bookmark> Search(string text) => NewestFirst(Bookmarks.Values.Where(bookmark =>
         bookmark.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase) ||
         bookmark.Url.Contains(text, StringComparison.OrdinalIgnoreCase)));

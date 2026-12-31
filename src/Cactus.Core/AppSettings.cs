@@ -12,6 +12,9 @@ public sealed record AppSettings
     /// <summary>The sites on the start page.</summary>
     public IReadOnlyList<Shortcut> Shortcuts { get; init => field = Shortcut.Clean(value); } = Shortcut.Defaults;
 
+    /// <summary>The row of bookmarks below the address.</summary>
+    public bool ShowBookmarksBar { get; init; } = true;
+
     public bool RestoreTabs { get; init; } = true;
     /// <summary>Opens pages with encryption, and asks before it opens one without.</summary>
     public bool HttpsFirst { get; init; } = true;

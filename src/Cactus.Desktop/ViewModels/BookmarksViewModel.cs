@@ -14,12 +14,18 @@ public sealed record BookmarkRow(BookmarkFolder? Folder, Bookmark? Bookmark, int
     public string Name => Folder?.Name ?? Bookmark!.Name;
     public string Details => Folder is null ? AddressInput.ToDisplay(Bookmark!.Url) : Count == 1 ? "1 bookmark" : $"{Count} bookmarks";
 
+    /// <summary>The whole name, and where a bookmark leads.</summary>
+    public string Tip => Folder is null && Details != Name ? $"{Name}\n{Details}" : Name;
+
     /// <summary>What screen readers say.</summary>
     public override string ToString() => Name;
 }
 
 public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
 {
+    // More never fit on a screen
+    private const int MaxInBar = 100;
+
     private readonly LibraryService library;
     private readonly Action<string, bool> open;
     private readonly Action<Notice> notify;
@@ -36,6 +42,7 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         icons.Changed += OnChanged;
         library.BookmarksChanged += OnChanged;
         Refresh();
+        RefreshBar();
     }
 
     [ObservableProperty]
@@ -51,6 +58,24 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     /// <summary>Why the list is empty, or null when it isn't.</summary>
     [ObservableProperty]
     public partial string? EmptyText { get; private set; }
+
+    /// <summary>The first folders and bookmarks for the bookmarks bar.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBarEmpty))]
+    public partial IReadOnlyList<BookmarkRow> BarRows { get; private set; } = [];
+
+    public bool IsBarEmpty => BarRows.Count == 0;
+
+    /// <summary>What the bookmarks bar shows for a folder, or for the top.</summary>
+    public IReadOnlyList<BookmarkRow> RowsIn(long? parent)
+    {
+        var state = library.Bookmarks;
+        return
+        [
+            .. state.FoldersIn(parent).Select(inside => new BookmarkRow(inside, null, 0)),
+            .. state.BookmarksInOldestFirst(parent).Select(bookmark => new BookmarkRow(null, bookmark, 0, icons.Get(bookmark.Url)))
+        ];
+    }
 
     public void Dispose()
     {
@@ -78,9 +103,12 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    public BookmarkEditorViewModel AddFolder()
+    /// <summary>Adds a folder to the open one.</summary>
+    public BookmarkEditorViewModel AddFolder() => AddFolder(folder);
+
+    public BookmarkEditorViewModel AddFolder(long? parent)
     {
-        library.SetBookmarks(library.Bookmarks.AddFolder("New folder", folder, out var added));
+        library.SetBookmarks(library.Bookmarks.AddFolder("New folder", parent, out var added));
         return new BookmarkEditorViewModel(library, added, Remove);
     }
 
@@ -129,7 +157,18 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
 
     partial void OnSearchTextChanged(string value) => Refresh();
 
-    private void OnChanged(object? sender, EventArgs e) => Refresh();
+    private void OnChanged(object? sender, EventArgs e)
+    {
+        Refresh();
+        RefreshBar();
+    }
+
+    private void RefreshBar()
+    {
+        IReadOnlyList<BookmarkRow> rows = [.. RowsIn(null).Take(MaxInBar)];
+        // Logos of other sites come all the time, and must not disturb a button under the mouse
+        if (!rows.SequenceEqual(BarRows)) BarRows = rows;
+    }
 
     private void Refresh()
     {

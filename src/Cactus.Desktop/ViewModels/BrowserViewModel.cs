@@ -87,6 +87,11 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <summary>Private windows keep their own look, and don't show which sites the user likes.</summary>
     public bool HasShortcuts => !IsPrivate;
 
+    /// <summary>Private windows don't show which sites the user likes.</summary>
+    public bool IsBookmarksBarShown => !IsPrivate && !IsFullScreen && settings.Current.ShowBookmarksBar;
+
+    public string BookmarksBarText => settings.Current.ShowBookmarksBar ? "Hide bookmarks bar" : "Show bookmarks bar";
+
     public Wallpaper Wallpaper => IsPrivate ? Wallpaper.None : settings.Current.GetWallpaper();
 
     public bool IsDark => settings.Current.DarkTheme;
@@ -180,6 +185,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public bool IsZoomed => ZoomPercent != 100;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBookmarksBarShown))]
     public partial bool IsFullScreen { get; private set; }
 
     /// <summary>The window is too narrow for all buttons, so some of them move into the menu.</summary>
@@ -265,6 +271,13 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ClosePanel() => Panel = AppPanel.None;
+
+    [RelayCommand]
+    private void ToggleBookmarksBar()
+    {
+        // Nobody would see the change there
+        if (!IsPrivate && !IsFullScreen) settings.Update(current => current with { ShowBookmarksBar = !current.ShowBookmarksBar });
+    }
 
     /// <summary>Puts this page on the start page.</summary>
     [RelayCommand]
@@ -523,6 +536,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         UpdateShield();
         OnPropertyChanged(nameof(Wallpaper));
         OnPropertyChanged(nameof(IsDark));
+        OnPropertyChanged(nameof(IsBookmarksBarShown));
+        OnPropertyChanged(nameof(BookmarksBarText));
     }
 
     private void OpenGoogle()

@@ -60,9 +60,14 @@ public partial class BrowserWindow : Window
         Strip.DataContext = row;
         DataContext = viewModel;
         BookmarksPanel.DataContext = viewModel.Bookmarks;
+        BookmarksRow.DataContext = viewModel.Bookmarks;
         HistoryPanel.DataContext = viewModel.History;
         DownloadsPanel.DataContext = viewModel.Downloads;
         BookmarksPanel.EditorNeeded += ShowEditor;
+        BookmarksRow.EditorNeeded += ShowEditor;
+        BookmarksRow.Opened += FocusContentLater;
+        BookmarksRow.HideWanted += () => viewModel.ToggleBookmarksBarCommand.Execute(null);
+        BookmarksRow.AllWanted += () => viewModel.OpenPanelCommand.Execute(AppPanel.Bookmarks);
         Editor.Done += (_, _) => EditorPopup.IsOpen = false;
         Editor.Cancelled += (_, _) =>
         {
@@ -73,6 +78,7 @@ public partial class BrowserWindow : Window
         {
             PrivateBadge.Visibility = Visibility.Visible;
             HistoryItem.Visibility = Visibility.Collapsed;
+            BookmarksBarItem.Visibility = Visibility.Collapsed;
         }
         UpdatePrivateColors();
         if (isPopup)
@@ -80,6 +86,9 @@ public partial class BrowserWindow : Window
             Strip.Visibility = Visibility.Collapsed;
             PopupTitle.Visibility = Visibility.Visible;
             NewTabItem.Visibility = Visibility.Collapsed;
+            BookmarksBarItem.Visibility = Visibility.Collapsed;
+            // Small windows of a page have no room for it
+            BookmarksRow.Visibility = Visibility.Collapsed;
         }
         tabs.Changed += OnTabsChanged;
         host.Current.Switched += (_, _) => FocusContentLater();

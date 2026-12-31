@@ -24,6 +24,7 @@
         <KeyBinding Key="D0" Modifiers="Control" Command="{Binding ResetZoomCommand}" />
         <KeyBinding Key="NumPad0" Modifiers="Control" Command="{Binding ResetZoomCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+O" Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Bookmarks}" />
+        <KeyBinding Gesture="Ctrl+Shift+B" Command="{Binding ToggleBookmarksBarCommand}" />
         <KeyBinding Gesture="Ctrl+H" Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.History}" />
         <KeyBinding Gesture="Ctrl+Shift+Delete" Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.History}" />
         <KeyBinding Gesture="Ctrl+J" Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Downloads}" />
@@ -136,6 +137,7 @@
                         <Separator />
                         <MenuItem Header="Bookmarks" InputGestureText="Ctrl+Shift+O"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Bookmarks}" />
+                        <MenuItem x:Name="BookmarksBarItem" Header="{Binding BookmarksBarText}" InputGestureText="Ctrl+Shift+B" Command="{Binding ToggleBookmarksBarCommand}" />
                         <MenuItem x:Name="HistoryItem" Header="History" InputGestureText="Ctrl+H"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.History}" />
                         <MenuItem Header="Downloads" InputGestureText="Ctrl+J"
@@ -249,6 +251,8 @@
                         ToolTip="Reset zoom (Ctrl+0)" AutomationProperties.Name="Reset zoom" />
             </Grid>
         </DockPanel>
+        <views:BookmarksBar x:Name="BookmarksRow" DockPanel.Dock="Top"
+                            Visibility="{Binding DataContext.IsBookmarksBarShown, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleIf}}" />
         <!-- Always takes up its two pixels, so the page doesn't move when loading ends -->
         <Border x:Name="LoadingLine" DockPanel.Dock="Top" Height="2">
             <!-- A light that runs along the line -->

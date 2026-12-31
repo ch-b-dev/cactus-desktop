@@ -64,6 +64,12 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         }
     }
 
+    public bool ShowBookmarksBar
+    {
+        get => settings.Current.ShowBookmarksBar;
+        set => settings.Update(current => current with { ShowBookmarksBar = value });
+    }
+
     public AccentOption? Accent
     {
         get => Accents.First(accent => accent.Color == settings.Current.GetAccentColor());
@@ -121,6 +127,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         OnPropertyChanged(nameof(IsDark));
         OnPropertyChanged(nameof(Wallpaper));
         OnPropertyChanged(nameof(Accent));
+        OnPropertyChanged(nameof(ShowBookmarksBar));
         OnPropertyChanged(nameof(Engine));
         OnPropertyChanged(nameof(Startup));
         OnPropertyChanged(nameof(Sleep));

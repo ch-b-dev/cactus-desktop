@@ -174,10 +174,30 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Margin="24,0,0,0" Foreground="{DynamicResource QuietText}"
                                        Text="{TemplateBinding InputGestureText}" />
+                            <Viewbox x:Name="Arrow" DockPanel.Dock="Right" Width="14" Height="14" Visibility="Collapsed">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource ForwardIcon}" Stroke="{DynamicResource QuietText}" />
+                            </Viewbox>
+                            <!-- The menu inside this one, if there is one -->
+                            <Popup x:Name="PART_Popup" DockPanel.Dock="Right" AllowsTransparency="True" Placement="Right" Focusable="False"
+                                   PlacementTarget="{Binding ElementName=Shape}" HorizontalOffset="-8" VerticalOffset="-11"
+                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Grid Margin="12,4,12,18">
+                                    <Border Style="{StaticResource Shadow}" CornerRadius="14" />
+                                    <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+                                            CornerRadius="14" Padding="6" MinWidth="180">
+                                        <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </Popup>
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
                         </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>

@@ -1,0 +1,40 @@
+<UserControl x:Class="Cactus.Desktop.Views.BookmarksBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:Cactus.Desktop.ViewModels"
+             xmlns:views="clr-namespace:Cactus.Desktop.Views"
+             Height="34" AutomationProperties.Name="Bookmarks bar">
+    <DockPanel Margin="8,0,8,4" Background="Transparent" MouseRightButtonUp="OnBarMenu">
+        <!-- Always keeps its place, so the bookmarks don't move when it comes -->
+        <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="30" Height="30" Visibility="Hidden"
+                Content="{StaticResource MoreIcon}" Click="OnMore" ToolTip="More bookmarks" AutomationProperties.Name="More bookmarks" />
+        <Grid>
+            <TextBlock Text="Your bookmarks appear here. Press Ctrl+D on a page to add it." Foreground="{DynamicResource QuietText}" FontSize="13"
+                       Margin="10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Visibility="{Binding IsBarEmpty, Converter={StaticResource VisibleIf}}" />
+            <ItemsControl ItemsSource="{Binding BarRows}" Focusable="False"
+                          KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <views:OverflowPanel Loaded="OnPanelLoaded" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type models:BookmarkRow}">
+                        <Button Style="{StaticResource BaseButton}" Height="30" MaxWidth="180" Padding="8,0" Click="OnOpen"
+                                PreviewMouseUp="OnRowMouseUp" ContextMenuOpening="OnRowMenu" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
+                            <!-- Without a menu of its own, the button wouldn't say that one is wanted -->
+                            <Button.ContextMenu>
+                                <ContextMenu />
+                            </Button.ContextMenu>
+                            <DockPanel>
+                                <views:BookmarkIcon Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </DockPanel>
+</UserControl>

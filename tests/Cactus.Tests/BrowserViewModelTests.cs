@@ -72,12 +72,28 @@ public sealed class BrowserViewModelTests : IDisposable
             current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, new SiteIcons(), isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
         // The start page of private windows doesn't show what the user likes
         Assert.False(hidden.HasShortcuts);
+        Assert.False(hidden.IsBookmarksBarShown);
+        hidden.ToggleBookmarksBarCommand.Execute(null);
+        Assert.True(viewModel.IsBookmarksBarShown);
         Assert.Equal(Wallpaper.None, hidden.Wallpaper);
         Assert.Equal(Wallpaper.Dunes, viewModel.Wallpaper);
         hidden.ToggleBlockingHereCommand.Execute(null);
         Assert.False(hidden.IsBlockingHere);
         Assert.True(viewModel.IsBlockingHere);
         Assert.Empty(settings.Current.AllowedSites);
+    }
+
+    [Fact]
+    public void TheBookmarksBarCanBeHidden()
+    {
+        Assert.True(viewModel.IsBookmarksBarShown);
+        viewModel.ToggleBookmarksBarCommand.Execute(null);
+        Assert.False(viewModel.IsBookmarksBarShown || viewModel.Settings.ShowBookmarksBar);
+        Assert.Equal("Show bookmarks bar", viewModel.BookmarksBarText);
+        viewModel.Settings.ShowBookmarksBar = true;
+        Assert.True(viewModel.IsBookmarksBarShown);
+        viewModel.ToggleFullScreenCommand.Execute(null);
+        Assert.False(viewModel.IsBookmarksBarShown);
     }
 
     [Fact]
