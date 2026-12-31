@@ -14,7 +14,7 @@ public sealed record SavedWindow(long Id, TabState Tabs);
 /// </summary>
 public sealed class BrowserDatabase
 {
-    private const int Version = 2;
+    private const int Version = 3;
     private const int Corrupt = 11;
     private const int NotADatabase = 26;
     private readonly string connection;
@@ -40,6 +40,12 @@ public sealed class BrowserDatabase
             received INTEGER NOT NULL, total INTEGER NOT NULL, started INTEGER NOT NULL);
         """;
 
+    // The order of the bookmarks bar, which only the desktop has
+    private const string Positions =
+        """
+        ALTER TABLE bookmarks ADD COLUMN position INTEGER;
+        ALTER TABLE bookmark_folders ADD COLUMN position INTEGER;
+        """;
 
     private BrowserDatabase(string path) => connection = new SqliteConnectionStringBuilder
     {
@@ -124,8 +130,8 @@ public sealed class BrowserDatabase
     {
         using var db = Connect();
         return BookmarkState.Create(
-            Read(db, "SELECT url, title, added, folderId FROM bookmarks", row => new Bookmark(row.GetString(0), row.GetString(1), row.GetInt64(2), Number(row, 3))),
-            Read(db, "SELECT id, name, parentId FROM bookmark_folders", row => new BookmarkFolder(row.GetInt64(0), row.GetString(1), Number(row, 2))));
+            Read(db, "SELECT url, title, added, folderId, position FROM bookmarks", row => new Bookmark(row.GetString(0), row.GetString(1), row.GetInt64(2), Number(row, 3), Number(row, 4))),
+            Read(db, "SELECT id, name, parentId, position FROM bookmark_folders", row => new BookmarkFolder(row.GetInt64(0), row.GetString(1), Number(row, 2), Number(row, 3))));
     }
 
     /// <summary>Replaces all bookmarks and folders, all or nothing.</summary>
@@ -136,13 +142,13 @@ public sealed class BrowserDatabase
         Run(db, "DELETE FROM bookmarks; DELETE FROM bookmark_folders");
         foreach (var folder in state.Folders.Values)
         {
-            Run(db, "INSERT INTO bookmark_folders (id, name, parentId) VALUES ($id, $name, $parent)",
-                ("$id", folder.Id), ("$name", folder.Name), ("$parent", folder.ParentId));
+            Run(db, "INSERT INTO bookmark_folders (id, name, parentId, position) VALUES ($id, $name, $parent, $position)",
+                ("$id", folder.Id), ("$name", folder.Name), ("$parent", folder.ParentId), ("$position", folder.Position));
         }
         foreach (var bookmark in state.Bookmarks.Values)
         {
-            Run(db, "INSERT INTO bookmarks (url, title, added, folderId) VALUES ($url, $title, $added, $folder)",
-                ("$url", bookmark.Url), ("$title", bookmark.Title), ("$added", bookmark.Added), ("$folder", bookmark.FolderId));
+            Run(db, "INSERT INTO bookmarks (url, title, added, folderId, position) VALUES ($url, $title, $added, $folder, $position)",
+                ("$url", bookmark.Url), ("$title", bookmark.Title), ("$added", bookmark.Added), ("$folder", bookmark.FolderId), ("$position", bookmark.Position));
         }
         transaction.Commit();
     }
@@ -242,6 +248,7 @@ public sealed class BrowserDatabase
         using var transaction = db.BeginTransaction();
         if (version < 1) Run(db, TabTables);
         if (version < 2) Run(db, LibraryTables);
+        if (version < 3) Run(db, Positions);
         Run(db, $"PRAGMA user_version = {Version}");
         transaction.Commit();
     }

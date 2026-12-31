@@ -101,6 +101,61 @@ public sealed class LibraryTests : IDisposable
         Assert.NotNull(bookmarks.EmptyText);
     }
 
+    private static string Order(BookmarkState state, long? folder = null) =>
+        string.Join(" ", state.BarOrder(folder).Select(entry => entry.Folder?.Name ?? entry.Bookmark!.Title));
+
+    [Fact]
+    public async Task TheBarKeepsTheOrderOfTheUser()
+    {
+        var library = await LoadAsync();
+        var state = BookmarkState.Empty.AddFolder("Work", null, out var work).AddFolder("Art", null, out _)
+            .Put(new Bookmark("https://a/", "a", 1)).Put(new Bookmark("https://b/", "b", 2)).Put(new Bookmark("https://c/", "c", 3));
+        Assert.Equal("Art Work a b c", Order(state));
+        BookmarkEntry Entry(string name) => state.BarOrder(null).Single(entry => (entry.Folder?.Name ?? entry.Bookmark!.Title) == name);
+        state = state.MoveBefore(Entry("c"), Entry("Art"));
+        state = state.MoveBefore(Entry("Art"), null);
+        Assert.Equal("c Work a b Art", Order(state));
+        // On itself, nothing changes
+        Assert.Same(state, state.MoveBefore(Entry("a"), Entry("a")));
+        // What is new comes to the end, and a new name keeps the place
+        state = state.Put(new Bookmark("https://d/", "d", 0)).RenameFolder(work.Id, "Job");
+        Assert.Equal("c Job a b Art d", Order(state));
+        library.SetBookmarks(state);
+        await library.FlushAsync();
+        Assert.Equal("c Job a b Art d", Order((await LoadAsync()).Bookmarks));
+    }
+
+    [Fact]
+    public void ThingsCanBeDroppedIntoAFolderButNeverIntoItself()
+    {
+        var state = BookmarkState.Empty.AddFolder("Work", null, out var work).AddFolder("Inside", work.Id, out var inside).AddFolder("Art", null, out var art)
+            .Put(new Bookmark("https://a/", "a", 1, null, 0));
+        state = state.MoveInto(new BookmarkEntry(null, state.Find("https://a/")), work.Id);
+        Assert.Equal(new Bookmark("https://a/", "a", 1, work.Id), state.Find("https://a/"));
+        state = state.MoveInto(new BookmarkEntry(art, null), inside.Id);
+        Assert.Equal(inside.Id, state.FindFolder(art.Id)?.ParentId);
+        Assert.Same(state, state.MoveInto(new BookmarkEntry(work, null), inside.Id));
+        Assert.Same(state, state.MoveInto(new BookmarkEntry(work, null), work.Id));
+        Assert.Same(state, state.MoveInto(new BookmarkEntry(work, null), 99));
+    }
+
+    [Fact]
+    public async Task BookmarksOfAnOlderVersionStay()
+    {
+        BrowserDatabase.Open(File).SaveBookmarks(BookmarkState.Empty.AddFolder("Work", null, out var work).Put(new Bookmark("https://a/", "a", 1, work.Id)));
+        using (var db = new SqliteConnection($"Data Source={File};Pooling=False"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            // As versions up to 0.7.6 made it
+            command.CommandText = "ALTER TABLE bookmarks DROP COLUMN position; ALTER TABLE bookmark_folders DROP COLUMN position; PRAGMA user_version = 2";
+            command.ExecuteNonQuery();
+        }
+        var loaded = (await LoadAsync()).Bookmarks;
+        Assert.Equal(new Bookmark("https://a/", "a", 1, work.Id), loaded.Find("https://a/"));
+        Assert.Equal("Work", Order(loaded));
+    }
+
     [Fact]
     public async Task ABookmarkWithoutANameIsOnlyItsIcon()
     {

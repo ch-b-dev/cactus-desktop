@@ -67,6 +67,98 @@ public partial class BookmarksBar : UserControl
         if (!inNewTab) Opened?.Invoke();
     }
 
+    // Dragging a bookmark or folder to another place
+
+    /// <param name="Next">What comes after the new place, or null at the end.</param>
+    /// <param name="Folder">The folder to drop it into, instead of a place in the row.</param>
+    /// <param name="Left">Where to show it, from the start of the row.</param>
+    internal readonly record struct DropPlace(BookmarkRow? Next, BookmarkRow? Folder, double Left, double Width);
+
+    private BookmarkRow? pressed;
+    private double pressedAt;
+    private DropPlace? drop;
+
+    private void OnRowPressed(object sender, MouseButtonEventArgs e)
+    {
+        pressed = Rows.Of<BookmarkRow>(sender);
+        pressedAt = e.GetPosition(List).X;
+    }
+
+    private void OnRowMouseMove(object sender, MouseEventArgs e)
+    {
+        if (pressed is null) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            pressed = null;
+            return;
+        }
+        if (List.IsMouseCaptured || Math.Abs(e.GetPosition(List).X - pressedAt) < SystemParameters.MinimumHorizontalDragDistance * 2) return;
+        // Takes the mouse away from the button, so it isn't clicked at the end
+        var dragged = pressed;
+        List.CaptureMouse();
+        pressed = dragged;
+    }
+
+    private void OnDrag(object sender, MouseEventArgs e)
+    {
+        if (!List.IsMouseCaptured || pressed is null) return;
+        drop = PlaceAt(pressed, e.GetPosition(List));
+        List.Cursor = Cursors.Hand;
+        DropLine.Visibility = drop is { Folder: null } ? Visibility.Visible : Visibility.Collapsed;
+        DropFrame.Visibility = drop is { Folder: not null } ? Visibility.Visible : Visibility.Collapsed;
+        if (drop is not { } place) return;
+        DropLine.Margin = new Thickness(Math.Max(0, place.Left - 1.5), 4, 0, 4);
+        DropFrame.Margin = new Thickness(place.Left, 0, 0, 0);
+        DropFrame.Width = place.Width;
+    }
+
+    /// <summary>Null where a drop would change nothing: next to the old place, or far away from the bar.</summary>
+    internal DropPlace? PlaceAt(BookmarkRow dragged, Point pointer)
+    {
+        if (panel is null || pointer.Y < -40 || pointer.Y > List.ActualHeight + 40) return null;
+        var row = panel.Children.OfType<FrameworkElement>().Take(panel.ShownCount).ToList();
+        if (row.Count == 0) return null;
+        var from = row.FindIndex(place => ((BookmarkRow)place.DataContext).Entry.IsSameAs(dragged.Entry));
+        for (var i = 0; i < row.Count; i++)
+        {
+            var left = row[i].TranslatePoint(default, List).X;
+            var width = row[i].ActualWidth;
+            var other = (BookmarkRow)row[i].DataContext;
+            // The middle half of a folder means into it, and its edges next to it
+            if (other.IsFolder && i != from && pointer.X >= left + width / 4 && pointer.X <= left + width * 3 / 4) return new DropPlace(null, other, left, width);
+            if (pointer.X < left + width / 2) return i == from || i == from + 1 ? null : new DropPlace(other, null, left, 0);
+        }
+        if (from == row.Count - 1) return null;
+        // In front of what doesn't fit, which is only in the menu
+        var next = Model.RowsIn(null).Skip(row.Count).FirstOrDefault();
+        return new DropPlace(next, null, row[^1].TranslatePoint(new Point(row[^1].ActualWidth, 0), List).X, 0);
+    }
+
+    internal void MoveTo(BookmarkRow dragged, DropPlace place)
+    {
+        if (place.Folder is { } folder) Model.MoveInto(dragged, folder);
+        else Model.MoveBefore(dragged, place.Next);
+    }
+
+    private void OnDragEnd(object sender, MouseButtonEventArgs e)
+    {
+        var (dragged, place) = (pressed, drop);
+        List.ReleaseMouseCapture();
+        if (dragged is not null && place is { } found) MoveTo(dragged, found);
+    }
+
+    /// <summary>Also when another window comes in between. Then nothing moves.</summary>
+    private void OnDragLost(object sender, MouseEventArgs e)
+    {
+        // The buttons inside report it too
+        if (e.OriginalSource != List) return;
+        pressed = null;
+        drop = null;
+        List.ClearValue(CursorProperty);
+        DropLine.Visibility = Visibility.Collapsed;
+        DropFrame.Visibility = Visibility.Collapsed;
+    }
+
     // The menus of folders
 
     private void ShowMenu(UIElement place, IReadOnlyList<BookmarkRow> rows)

@@ -12,7 +12,8 @@
             <TextBlock Text="Your bookmarks appear here. Press Ctrl+D on a page to add it." Foreground="{DynamicResource QuietText}" FontSize="13"
                        Margin="10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Visibility="{Binding IsBarEmpty, Converter={StaticResource VisibleIf}}" />
-            <ItemsControl ItemsSource="{Binding BarRows}" Focusable="False"
+            <ItemsControl x:Name="List" ItemsSource="{Binding BarRows}" Focusable="False"
+                          MouseMove="OnDrag" MouseLeftButtonUp="OnDragEnd" LostMouseCapture="OnDragLost"
                           KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -22,6 +23,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type models:BookmarkRow}">
                         <Button Style="{StaticResource BaseButton}" Height="30" MaxWidth="180" Padding="8,0" Click="OnOpen"
+                                PreviewMouseLeftButtonDown="OnRowPressed" PreviewMouseMove="OnRowMouseMove"
                                 PreviewMouseUp="OnRowMouseUp" ContextMenuOpening="OnRowMenu" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
                             <!-- Without a menu of its own, the button wouldn't say that one is wanted -->
                             <Button.ContextMenu>
@@ -36,6 +38,11 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- Where a dragged bookmark goes: a line between two, or a frame around a folder -->
+            <Border x:Name="DropLine" Width="3" CornerRadius="1.5" Margin="0,4" HorizontalAlignment="Left" Background="{DynamicResource Accent}"
+                    IsHitTestVisible="False" Visibility="Collapsed" />
+            <Border x:Name="DropFrame" CornerRadius="10" HorizontalAlignment="Left" BorderBrush="{DynamicResource Accent}" BorderThickness="2"
+                    IsHitTestVisible="False" Visibility="Collapsed" />
         </Grid>
     </DockPanel>
 </UserControl>

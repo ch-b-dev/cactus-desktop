@@ -11,6 +11,7 @@ namespace Cactus.Desktop.ViewModels;
 public sealed record BookmarkRow(BookmarkFolder? Folder, Bookmark? Bookmark, int Count, ImageSource? Icon = null)
 {
     public bool IsFolder => Folder is not null;
+    public BookmarkEntry Entry => new(Folder, Bookmark);
     public string Name => Folder?.Name ?? Bookmark!.Name;
     public string Details => Folder is null ? AddressInput.ToDisplay(Bookmark!.Url) : Count == 1 ? "1 bookmark" : $"{Count} bookmarks";
 
@@ -75,10 +76,14 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         var state = library.Bookmarks;
         return
         [
-            .. state.FoldersIn(parent).Select(inside => new BookmarkRow(inside, null, 0)),
-            .. state.BookmarksInOldestFirst(parent).Select(bookmark => new BookmarkRow(null, bookmark, 0, icons.Get(bookmark.Url)))
+            .. state.BarOrder(parent).Select(entry => new BookmarkRow(entry.Folder, entry.Bookmark, 0, entry.Bookmark is { } bookmark ? icons.Get(bookmark.Url) : null))
         ];
     }
+
+    /// <summary>Moves something on the bar in front of another thing, or to the end with null.</summary>
+    public void MoveBefore(BookmarkRow moved, BookmarkRow? next) => library.SetBookmarks(library.Bookmarks.MoveBefore(moved.Entry, next?.Entry));
+
+    public void MoveInto(BookmarkRow moved, BookmarkRow folder) => library.SetBookmarks(library.Bookmarks.MoveInto(moved.Entry, folder.Folder!.Id));
 
     public void Dispose()
     {
@@ -261,6 +266,8 @@ public sealed partial class BookmarkEditorViewModel : ObservableObject
         else if (state.Find(edited.Bookmark!.Url) is { } bookmark)
         {
             var after = bookmark with { Title = name, FolderId = Folder?.Id, Url = NewUrl(state, bookmark.Url) };
+            // Its place in the old folder means nothing in the new one
+            if (after.FolderId != bookmark.FolderId) after = after with { Position = null };
             if (after != bookmark) library.SetBookmarks((after.Url == bookmark.Url ? state : state.Remove(bookmark.Url)).Put(after));
         }
     }
