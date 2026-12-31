@@ -146,12 +146,14 @@
                         <MenuItem x:Name="SplitItem" Header="{Binding SplitText}" InputGestureText="Ctrl+Shift+E" Click="OnSplit" />
                         <MenuItem x:Name="VerticalTabsItem" Header="{Binding VerticalTabsText}" InputGestureText="Ctrl+Shift+," Command="{Binding ToggleVerticalTabsCommand}" />
                         <Separator />
-                        <MenuItem Header="Floating video" InputGestureText="F8" Click="OnFloatingVideo" IsEnabled="{Binding CanBookmark}" />
-                        <MenuItem Header="Screenshot of a part" InputGestureText="Ctrl+Shift+S" Click="OnSnip" IsEnabled="{Binding CanBookmark}" />
-                        <MenuItem Header="Screenshot of the whole page" Click="OnWholePagePicture" IsEnabled="{Binding CanBookmark}" />
-                        <MenuItem Header="Send to phone" Click="OnSendToPhone" IsEnabled="{Binding CanBookmark}" />
-                        <MenuItem x:Name="AppItem" Header="Put on the desktop as an app" Click="OnMakeApp" IsEnabled="{Binding CanBookmark}" />
-                        <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
+                        <MenuItem Header="This page" IsEnabled="{Binding CanBookmark}">
+                            <MenuItem Header="Floating video" InputGestureText="F8" Click="OnFloatingVideo" IsEnabled="{Binding CanBookmark}" />
+                            <MenuItem Header="Screenshot of a part" InputGestureText="Ctrl+Shift+S" Click="OnSnip" IsEnabled="{Binding CanBookmark}" />
+                            <MenuItem Header="Screenshot of the whole page" Click="OnWholePagePicture" IsEnabled="{Binding CanBookmark}" />
+                            <MenuItem Header="Send to phone" Click="OnSendToPhone" IsEnabled="{Binding CanBookmark}" />
+                            <MenuItem x:Name="AppItem" Header="Put on the desktop as an app" Click="OnMakeApp" IsEnabled="{Binding CanBookmark}" />
+                            <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
+                        </MenuItem>
                         <MenuItem Header="Forward" InputGestureText="Alt+Right" Command="{Binding ForwardCommand}"
                                   Visibility="{Binding IsCompact, Converter={StaticResource VisibleIf}}" />
                         <MenuItem Header="Home" InputGestureText="Alt+Home" Command="{Binding HomeCommand}"

@@ -6,7 +6,24 @@ A lightweight, privacy-focused browser for Windows, made with C#, WPF and Micros
 
 For Windows 10 (1809 or later) and 11, 64-bit. The installer isn't signed, so SmartScreen warns about it: choose **More info** and **Run anyway** if you trust this source.
 
-**State: all 7 phases are built, version 0.7.6.** A start page with your own shortcuts and three wallpapers. Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders and a bookmarks bar, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
+**State: all 7 phases are built, version 0.8.0.** A start page with your own shortcuts and three wallpapers. Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders and a bookmarks bar, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
+
+New in 0.8.0:
+
+- **Find anything** (Ctrl+K): one box for tabs, bookmarks, history and commands.
+- **Tabs on the left** (Ctrl+Shift+,): a list that can shrink to the logos.
+- **Split view** (Ctrl+Shift+E): two tabs next to each other, with a line that you can move.
+- **Reader** (F9): only the text and the pictures of an article.
+- **Floating video** (F8): the video of a page in a small window above all others.
+- **Screenshots**: a part of the page (Ctrl+Shift+S) or all of it, saved in `Pictures\Cactus`.
+- **Send to phone**: a QR code with the address of the page.
+- **Apps on the desktop**: a site with its own icon and window.
+- **Mouse gestures**: hold the right button on a page and move. Left is back, right is forward, up and down are the previous and the next tab.
+- **Mute a tab** (Ctrl+M), and **drag bookmarks** on the bookmarks bar.
+- **Glass look**: the desktop shines through the bars. It is off until you turn it on in Settings.
+- Downloads go on by themselves after the connection was gone.
+
+Bookmarks and history from 0.8.0 can't be opened by older versions of Cactus.
 
 ## Build
 
@@ -47,6 +64,10 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 - An installed Cactus can be chosen as the default browser, but only by the user in the Windows settings. Links from other programs open in a normal window, never in a private one. Only `http` and `https` are accepted, and nothing in a link can act as a command line option.
 - Search suggestions send what the user types to the chosen search engine, without cookies. Private windows never do that, complete addresses aren't sent, and it can be switched off. Suggestions from bookmarks and history stay on the PC.
 - The logos of shortcuts come from the sites themselves, also before the first visit: Cactus asks the site for its page and its logo, without cookies. Logos are saved only for shortcuts and bookmarks. Private windows show no shortcuts and no bookmarks bar, and add no logos.
+- The QR code of "Send to phone" is made on the PC, and nothing is sent. The phone opens the page in the browser that it uses for links.
+- The reader, screenshots and floating video work inside the page. Screenshots are only saved when the user asks for them, also in private windows.
+- Mouse gestures follow the mouse only while a Cactus window is in use, and only the way with the right button down. Nothing of it is saved.
+- For an app on the desktop, Cactus asks the site for its logo, and keeps the logo in `Apps` in its folder. The window shares cookies with normal windows, and shows the address as soon as it leaves the site. A deleted shortcut leaves its logo behind.
 - An installed Cactus asks GitHub once a day for a new version, unless that is switched off, and only installs it when the user says so. It refuses an installer without a valid signature of the key in `AppUpdate.cs`, or with another version than announced.
 
 ## Development
@@ -58,6 +79,13 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 - WebView2 only reports about a download while the page that started it is alive. `TabHost` keeps such a page, hidden, after its tab was closed.
 - The bookmarks file is the HTML format that Cactus for Android and other browsers read and write. The tables `history` and `bookmarks` have the same columns as on Android, plus `folderId`.
 - A restored tab only starts its page when you open it.
+- The database has version 3 since 0.8.0: bookmarks and folders have a `position`.
+- When the connection breaks, the engine goes on by itself for a moment, and reports that as a new download while the old one claims to run forever. `DownloadService` joins them. After that the engine gives up, and `DownloadService` tries again with growing pauses, up to 25 times without progress.
+- `PagesPanel` is the place of the pages, also for split view. A page is a window of its own, so whatever lies above it has to be a `Popup`, and `SnipView` takes the place of the page.
+- `MouseWatcher` only acts when the page wants to open its menu. Sites that use the right button themselves open none.
+- `Cactus.exe --app <address>` opens the window of an app. When nothing else is open, the saved windows wait until the user wants a normal one.
+- The blur of `GlassWindow` uses a function of Windows that isn't documented.
+- `ZXing.Net` is only used by the tests, to read the QR codes.
 - The wallpapers are drawn by `Desert` with the shapes and colors of Cactus for Android. The colors are in `Wallpaper.cs`.
 - `SiteIcons` only decodes PNG, ICO, JPEG and GIF files, up to 2048 pixels, and refuses white logos, because logos lie on white.
 - `TabHost` puts hidden pages to sleep with `TrySuspendAsync` after the time chosen in Settings. Some pages wake up by themselves, so it looks again every 30 seconds. Pages with sound, downloads, an open question, or permission for notifications, camera or microphone stay awake.

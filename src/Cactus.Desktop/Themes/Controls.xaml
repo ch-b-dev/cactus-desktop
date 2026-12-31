@@ -145,7 +145,7 @@
                         <Border Style="{StaticResource Shadow}" CornerRadius="14" />
                         <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                                 CornerRadius="14" Padding="6" MinWidth="220">
-                        <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ScrollViewer MaxHeight="660" VerticalScrollBarVisibility="Auto" Focusable="False">
                             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </ScrollViewer>
                     </Border>
