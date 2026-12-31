@@ -97,6 +97,17 @@ public sealed class BrowserViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheTabsCanGoToTheLeft()
+    {
+        Assert.Equal("Tabs on the left", viewModel.VerticalTabsText);
+        viewModel.ToggleVerticalTabsCommand.Execute(null);
+        Assert.True(settings.Current.VerticalTabs && viewModel.Settings.VerticalTabs);
+        Assert.Equal("Tabs at the top", viewModel.VerticalTabsText);
+        viewModel.Settings.VerticalTabs = false;
+        Assert.False(settings.Current.VerticalTabs);
+    }
+
+    [Fact]
     public void ABlockedPopupCanBeOpened()
     {
         page.BlockPopup("https://pop.example/x");

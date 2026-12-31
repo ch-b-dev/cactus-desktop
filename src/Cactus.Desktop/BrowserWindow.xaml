@@ -75,7 +75,7 @@
                     <TextBlock Text="Private" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentContainer}" VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
-            <Grid Margin="6,4,0,2">
+            <Grid x:Name="TopTabs" Margin="6,4,0,2">
                 <views:TabStrip x:Name="Strip" />
                 <!-- A small window that a page opened has no tabs -->
                 <TextBlock x:Name="PopupTitle" Text="{Binding Title}" Margin="10,0" VerticalAlignment="Center" FontSize="13"
@@ -143,6 +143,7 @@
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.History}" />
                         <MenuItem Header="Downloads" InputGestureText="Ctrl+J"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Downloads}" />
+                        <MenuItem x:Name="VerticalTabsItem" Header="{Binding VerticalTabsText}" InputGestureText="Ctrl+Shift+," Command="{Binding ToggleVerticalTabsCommand}" />
                         <Separator />
                         <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Forward" InputGestureText="Alt+Right" Command="{Binding ForwardCommand}"
@@ -289,6 +290,12 @@
                 </Border.Style>
             </Border>
         </Border>
+        <!-- The tabs, when the user wants them here -->
+        <DockPanel x:Name="SideBar" DockPanel.Dock="Left" Margin="6,2,6,6" Visibility="Collapsed">
+            <Button x:Name="NarrowButton" DockPanel.Dock="Bottom" Style="{StaticResource IconButton}" Content="{StaticResource SideTabsIcon}"
+                    HorizontalAlignment="Left" Click="OnNarrowTabs" />
+            <Grid x:Name="SideTabs" />
+        </DockPanel>
         <Border DockPanel.Dock="Top" Background="{DynamicResource AccentContainer}" CornerRadius="14" Margin="8,4,8,8" Padding="16,6,6,6">
             <Border.Style>
                 <Style TargetType="Border">

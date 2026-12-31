@@ -20,6 +20,11 @@ public partial class BrowserWindow : Window
 {
     private const double CompactWidth = 640;
 
+    private const double TitleHeight = 44;
+    private const double TitleHeightWithoutTabs = 36;
+    private const double SideWidth = 232;
+    private const double NarrowSideWidth = 44;
+
     // Windows puts this much of a maximized window outside the screen
     private const double MaximizedOverhang = 8;
 
@@ -92,6 +97,7 @@ public partial class BrowserWindow : Window
             Strip.Visibility = Visibility.Collapsed;
             PopupTitle.Visibility = Visibility.Visible;
             NewTabItem.Visibility = Visibility.Collapsed;
+            VerticalTabsItem.Visibility = Visibility.Collapsed;
             BookmarksBarItem.Visibility = Visibility.Collapsed;
             // Small windows of a page have no room for it
             BookmarksRow.Visibility = Visibility.Collapsed;
@@ -110,6 +116,7 @@ public partial class BrowserWindow : Window
         Width = Math.Clamp(settings.Current.WindowWidth, MinWidth, Math.Max(MinWidth, SystemParameters.WorkArea.Width));
         Height = Math.Clamp(settings.Current.WindowHeight, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
         if (settings.Current.WindowMaximized && !isPopup) WindowState = WindowState.Maximized;
+        PlaceTabs();
         UseOwnTitleBar();
 
         settings.Changed += OnSettingsChanged;
@@ -214,6 +221,9 @@ public partial class BrowserWindow : Window
                 return true;
             case var _ when isPopup:
                 return false;
+            case (Key.OemComma, ModifierKeys.Control | ModifierKeys.Shift):
+                viewModel.ToggleVerticalTabsCommand.Execute(null);
+                return true;
             case (Key.T, ModifierKeys.Control):
                 tabs.Add(StartPage.Url);
                 return true;
@@ -378,8 +388,30 @@ public partial class BrowserWindow : Window
         host.SetStrictTracking(services.Settings.Current.StrictTracking);
         UpdatePrivateColors();
         UpdateWindowTheme();
+        PlaceTabs();
         SaveTabs();
     }
+
+    /// <summary>Puts the tabs into the title bar, or into a list on the left.</summary>
+    private void PlaceTabs()
+    {
+        if (isPopup) return;
+        var settings = services.Settings.Current;
+        SideBar.Width = settings.NarrowTabs ? NarrowSideWidth : SideWidth;
+        NarrowButton.ToolTip = settings.NarrowTabs ? "Show the names of the tabs" : "Only show the logos";
+        System.Windows.Automation.AutomationProperties.SetName(NarrowButton, (string)NarrowButton.ToolTip);
+        if (settings.VerticalTabs == Strip.IsVertical) return;
+        var (from, to) = settings.VerticalTabs ? (TopTabs, SideTabs) : (SideTabs, TopTabs);
+        from.Children.Remove(Strip);
+        Strip.IsVertical = settings.VerticalTabs;
+        to.Children.Insert(0, Strip);
+        PopupTitle.Visibility = settings.VerticalTabs ? Visibility.Visible : Visibility.Collapsed;
+        SideBar.Visibility = settings.VerticalTabs && !IsInFullScreen ? Visibility.Visible : Visibility.Collapsed;
+        TitleBar.Height = settings.VerticalTabs ? TitleHeightWithoutTabs : TitleHeight;
+        if (IsLoaded && !IsInFullScreen) UseOwnTitleBar();
+    }
+
+    private void OnNarrowTabs(object sender, RoutedEventArgs e) => services.Settings.Update(current => current with { NarrowTabs = !current.NarrowTabs });
 
     private void OnSaveFailed(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => ShowNotice("Cactus couldn't save your settings. Check that the disk isn't full."));
 
@@ -488,6 +520,7 @@ public partial class BrowserWindow : Window
             AddFor("Zoom out", "Ctrl+-", viewModel.ZoomOutCommand, words: "smaller");
             if (viewModel.IsZoomed) AddFor("Reset zoom", "Ctrl+0", viewModel.ResetZoomCommand);
         }
+        if (!isPopup) AddFor(viewModel.VerticalTabsText, "Ctrl+Shift+,", viewModel.ToggleVerticalTabsCommand, words: "vertical horizontal sidebar list");
         AddFor("Full screen", "F11", viewModel.ToggleFullScreenCommand);
         if (!isPrivate && !isPopup) AddFor(viewModel.BookmarksBarText, "Ctrl+Shift+B", viewModel.ToggleBookmarksBarCommand);
         Add(viewModel.IsDark ? "Use the light theme" : "Use the dark theme", "", () => services.Settings.Update(current => current with { DarkTheme = !current.DarkTheme }), "night day color mode");
@@ -554,6 +587,7 @@ public partial class BrowserWindow : Window
         TitleBar.Visibility = chrome;
         Toolbar.Visibility = chrome;
         LoadingLine.Visibility = chrome;
+        SideBar.Visibility = Strip.IsVertical ? chrome : Visibility.Collapsed;
         if (viewModel.IsFullScreen)
         {
             stateBeforeFullScreen = WindowState;

@@ -92,6 +92,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     public string BookmarksBarText => settings.Current.ShowBookmarksBar ? "Hide bookmarks bar" : "Show bookmarks bar";
 
+    public string VerticalTabsText => settings.Current.VerticalTabs ? "Tabs at the top" : "Tabs on the left";
+
     public Wallpaper Wallpaper => IsPrivate ? Wallpaper.None : settings.Current.GetWallpaper();
 
     public bool IsDark => settings.Current.DarkTheme;
@@ -278,6 +280,9 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         // Nobody would see the change there
         if (!IsPrivate && !IsFullScreen) settings.Update(current => current with { ShowBookmarksBar = !current.ShowBookmarksBar });
     }
+
+    [RelayCommand]
+    private void ToggleVerticalTabs() => settings.Update(current => current with { VerticalTabs = !current.VerticalTabs });
 
     /// <summary>Puts this page on the start page.</summary>
     [RelayCommand]
@@ -538,6 +543,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDark));
         OnPropertyChanged(nameof(IsBookmarksBarShown));
         OnPropertyChanged(nameof(BookmarksBarText));
+        OnPropertyChanged(nameof(VerticalTabsText));
     }
 
     private void OpenGoogle()

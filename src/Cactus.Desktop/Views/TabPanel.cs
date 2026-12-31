@@ -4,7 +4,7 @@ using Cactus.Desktop.ViewModels;
 
 namespace Cactus.Desktop.Views;
 
-/// <summary>A row in which all tabs are equally wide. They get narrower when there are many.</summary>
+/// <summary>A row in which all tabs are equally wide. They get narrower when there are many. Or a list, one below the other.</summary>
 public sealed class TabPanel : Panel
 {
     private const double Widest = 220;
@@ -21,8 +21,27 @@ public sealed class TabPanel : Panel
         set => SetValue(RoomProperty, value);
     }
 
+    public static readonly DependencyProperty IsVerticalProperty = DependencyProperty.Register(
+        nameof(IsVertical), typeof(bool), typeof(TabPanel),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    /// <summary>The tabs lie below each other, as wide as the list.</summary>
+    public bool IsVertical
+    {
+        get => (bool)GetValue(IsVerticalProperty);
+        set => SetValue(IsVerticalProperty, value);
+    }
+
+    private const double LineHeight = 38;
+
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (IsVertical)
+        {
+            var line = new Size(availableSize.Width, LineHeight);
+            foreach (UIElement child in InternalChildren) child.Measure(line);
+            return new Size(double.IsInfinity(line.Width) ? 0 : line.Width, LineHeight * InternalChildren.Count);
+        }
         var height = double.IsInfinity(availableSize.Height) ? 0 : availableSize.Height;
         double titles = 0;
         var count = 0;
@@ -47,6 +66,16 @@ public sealed class TabPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        if (IsVertical)
+        {
+            for (var i = 0; i < InternalChildren.Count; i++)
+            {
+                var child = InternalChildren[i];
+                var wide = IsTab(child) ? finalSize.Width : Math.Min(child.DesiredSize.Width, finalSize.Width);
+                child.Arrange(new Rect(0, i * LineHeight, wide, LineHeight));
+            }
+            return finalSize;
+        }
         double x = 0;
         foreach (UIElement child in InternalChildren)
         {

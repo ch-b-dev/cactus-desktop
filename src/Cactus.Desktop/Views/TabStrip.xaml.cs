@@ -22,6 +22,42 @@ public partial class TabStrip : UserControl
     public static readonly DependencyProperty RoomProperty =
         DependencyProperty.Register(nameof(Room), typeof(double), typeof(TabStrip));
 
+    // The new tab button below the list
+    private const double ReservedBelow = 40;
+
+    public static readonly DependencyProperty IsVerticalProperty = DependencyProperty.Register(
+        nameof(IsVertical), typeof(bool), typeof(TabStrip), new PropertyMetadata(false, (strip, _) => ((TabStrip)strip).UpdateDirection()));
+
+    /// <summary>A list on the left side of the window, instead of a row at the top.</summary>
+    public bool IsVertical
+    {
+        get => (bool)GetValue(IsVerticalProperty);
+        set => SetValue(IsVerticalProperty, value);
+    }
+
+    private void UpdateDirection()
+    {
+        var all = IsVertical ? 3 : 1;
+        Grid.SetColumnSpan(Scroller, all);
+        ListRow.Height = IsVertical ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        FreeRow.Height = IsVertical ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        Scroller.HorizontalScrollBarVisibility = IsVertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden;
+        Scroller.VerticalScrollBarVisibility = IsVertical ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled;
+        Grid.SetColumn(AddButton, IsVertical ? 0 : 1);
+        Grid.SetRow(AddButton, IsVertical ? 1 : 0);
+        AddButton.Margin = IsVertical ? new Thickness(6, 4, 0, 0) : new Thickness(2, 0, 2, 0);
+        UpdateRoom(new Size(Row.ActualWidth, Row.ActualHeight));
+    }
+
+    private void UpdateRoom(Size size)
+    {
+        Room = Math.Max(0, size.Width - Reserved);
+        Scroller.MaxWidth = IsVertical ? double.PositiveInfinity : Room;
+        Scroller.MaxHeight = IsVertical ? Math.Max(0, size.Height - ReservedBelow) : double.PositiveInfinity;
+    }
+
+    private double Along(Point point) => IsVertical ? point.Y : point.X;
+
     private TabViewModel? pressed;
     private double pressedAt;
     private long editedGroup;
@@ -46,8 +82,7 @@ public partial class TabStrip : UserControl
 
     private void OnRowSize(object sender, SizeChangedEventArgs e)
     {
-        Room = Math.Max(0, e.NewSize.Width - Reserved);
-        Scroller.MaxWidth = Room;
+        UpdateRoom(e.NewSize);
         ShowSelected();
     }
 
@@ -56,6 +91,7 @@ public partial class TabStrip : UserControl
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
     {
+        if (IsVertical) return;
         Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset - e.Delta);
         e.Handled = true;
     }
@@ -64,7 +100,7 @@ public partial class TabStrip : UserControl
     private void ShowSelected() => Dispatcher.BeginInvoke(() =>
     {
         var selected = Model.Items.OfType<TabViewModel>().FirstOrDefault(tab => tab.IsSelected);
-        if (selected is not null && pressed is null && Scroller.ScrollableWidth > 0)
+        if (selected is not null && pressed is null && Scroller.ScrollableWidth + Scroller.ScrollableHeight > 0)
             (List.ItemContainerGenerator.ContainerFromItem(selected) as FrameworkElement)?.BringIntoView();
     }, DispatcherPriority.Background);
 
@@ -73,7 +109,7 @@ public partial class TabStrip : UserControl
     private void OnTabDown(object sender, MouseButtonEventArgs e)
     {
         pressed = (TabViewModel)((FrameworkElement)sender).DataContext;
-        pressedAt = e.GetPosition(List).X;
+        pressedAt = Along(e.GetPosition(List));
         Model.Tabs.Select(pressed.Id);
         e.Handled = true;
     }
@@ -93,7 +129,7 @@ public partial class TabStrip : UserControl
             pressed = null;
             return;
         }
-        var x = e.GetPosition(List).X;
+        var x = Along(e.GetPosition(List));
         if (!List.IsMouseCaptured)
         {
             if (Math.Abs(x - pressedAt) < SystemParameters.MinimumHorizontalDragDistance) return;
@@ -111,9 +147,10 @@ public partial class TabStrip : UserControl
         {
             if (i == from || row[i] is not TabViewModel other) continue;
             if (List.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement place) continue;
-            var left = place.TranslatePoint(default, List).X;
-            if (x < left || x > left + place.ActualWidth) continue;
-            var middle = left + place.ActualWidth / 2;
+            var left = Along(place.TranslatePoint(default, List));
+            var length = IsVertical ? place.ActualHeight : place.ActualWidth;
+            if (x < left || x > left + length) continue;
+            var middle = left + length / 2;
             if (i > from ? x > middle : x < middle)
                 Model.Tabs.Move(dragged.Id, Model.Tabs.State.Tabs.FindIndex(tab => tab.Id == other.Id));
             return;

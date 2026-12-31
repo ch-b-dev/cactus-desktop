@@ -133,18 +133,23 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="ListRow" Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="FreeRow" Height="Auto" />
+        </Grid.RowDefinitions>
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False"
                       PreviewMouseWheel="OnWheel">
             <ItemsControl x:Name="List" ItemsSource="{Binding Items}" AutomationProperties.Name="Tabs"
                           MouseMove="OnDrag" MouseLeftButtonUp="OnDragEnd" LostMouseCapture="OnDragLost">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <views:TabPanel Room="{Binding Room, ElementName=Self}" />
+                        <views:TabPanel Room="{Binding Room, ElementName=Self}" IsVertical="{Binding IsVertical, ElementName=Self}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </ScrollViewer>
-        <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="32" Height="32" Content="{StaticResource AddIcon}"
+        <Button x:Name="AddButton" Grid.Column="1" Style="{StaticResource IconButton}" Width="32" Height="32" Content="{StaticResource AddIcon}"
                 Command="{Binding NewTabCommand}" ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab" />
         <Popup x:Name="GroupEditor" HorizontalOffset="-12" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Placement="Bottom" Closed="OnEditorClosed">
             <ContentControl Style="{StaticResource PopupCard}" Width="284" TextElement.Foreground="{DynamicResource Text}">

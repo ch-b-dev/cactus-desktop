@@ -143,6 +143,13 @@
             <TextBlock Style="{StaticResource Section}" Text="Tabs and windows" />
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
+                    <CheckBox Style="{StaticResource SwitchLine}" IsChecked="{Binding VerticalTabs}" AutomationProperties.Name="Tabs on the left">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SwitchName}" Text="Tabs on the left" />
+                            <TextBlock Style="{StaticResource SwitchText}" Text="A list with room for the names of many tabs. It can shrink to the logos." />
+                        </StackPanel>
+                    </CheckBox>
+                    <Border Style="{StaticResource Line}" />
                     <TextBlock Style="{StaticResource Heading}" Text="When Cactus starts" />
                     <ListBox Style="{StaticResource Choices}" ItemsSource="{Binding StartupOptions}" SelectedItem="{Binding Startup}"
                              DisplayMemberPath="Name" AutomationProperties.Name="When Cactus starts" />

@@ -15,6 +15,12 @@ public sealed record AppSettings
     /// <summary>The row of bookmarks below the address.</summary>
     public bool ShowBookmarksBar { get; init; } = true;
 
+    /// <summary>The tabs are in a list on the left, instead of a row at the top.</summary>
+    public bool VerticalTabs { get; init; }
+
+    /// <summary>That list only shows the logos.</summary>
+    public bool NarrowTabs { get; init; }
+
     public bool RestoreTabs { get; init; } = true;
     /// <summary>Opens pages with encryption, and asks before it opens one without.</summary>
     public bool HttpsFirst { get; init; } = true;
