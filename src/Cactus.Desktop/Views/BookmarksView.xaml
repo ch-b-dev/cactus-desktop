@@ -45,33 +45,39 @@
             </DockPanel>
         </StackPanel>
         <Grid>
-            <TextBlock Style="{StaticResource EmptyText}" Text="{Binding EmptyText}" />
+            <ContentControl Style="{StaticResource EmptyState}" Content="{Binding EmptyText}" Tag="{StaticResource BookmarkIcon}" />
             <ItemsControl Style="{StaticResource Rows}" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type models:BookmarkRow}">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource CloseIcon}" Click="OnRemove"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource CloseIcon}" Click="OnRemove"
                                     ToolTip="Remove" AutomationProperties.Name="{Binding Name, StringFormat=Remove {0}}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource EditIcon}" Click="OnEdit"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource EditIcon}" Click="OnEdit"
                                     ToolTip="Edit" AutomationProperties.Name="{Binding Name, StringFormat=Edit {0}}" />
                             <Button Style="{StaticResource RowButton}" Click="OnOpen" PreviewMouseUp="OnRowMouseUp" AutomationProperties.Name="{Binding Name}">
                                 <DockPanel>
-                                    <Viewbox Width="20" Height="20" Margin="0,0,14,0">
-                                        <Path>
-                                            <Path.Style>
-                                                <Style TargetType="Path" BasedOn="{StaticResource Icon}">
-                                                    <Setter Property="Data" Value="{StaticResource GlobeIcon}" />
-                                                    <Setter Property="Stroke" Value="{DynamicResource QuietText}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsFolder}" Value="True">
-                                                            <Setter Property="Data" Value="{StaticResource FolderIcon}" />
-                                                            <Setter Property="Stroke" Value="{DynamicResource Accent}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Path.Style>
-                                        </Path>
-                                    </Viewbox>
+                                    <Grid Width="20" Height="20" Margin="0,0,14,0">
+                                        <Viewbox Visibility="{Binding Icon, Converter={StaticResource VisibleFor}, ConverterParameter={x:Null}}">
+                                            <Path>
+                                                <Path.Style>
+                                                    <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                                                        <Setter Property="Data" Value="{StaticResource GlobeIcon}" />
+                                                        <Setter Property="Stroke" Value="{DynamicResource QuietText}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                                                                <Setter Property="Data" Value="{StaticResource FolderIcon}" />
+                                                                <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Path.Style>
+                                            </Path>
+                                        </Viewbox>
+                                        <!-- Logos are made for white pages -->
+                                        <Border Background="White" CornerRadius="5" Visibility="{Binding Icon, Converter={StaticResource VisibleIfSet}}">
+                                            <Image Source="{Binding Icon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        </Border>
+                                    </Grid>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Details}" Foreground="{DynamicResource QuietText}" FontSize="12" TextTrimming="CharacterEllipsis" />

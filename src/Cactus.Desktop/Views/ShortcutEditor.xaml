@@ -1,0 +1,17 @@
+<UserControl x:Class="Cactus.Desktop.Views.ShortcutEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="300">
+    <StackPanel>
+        <TextBlock Text="{Binding Heading}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" Margin="12,4,12,10" />
+        <TextBox x:Name="AddressBox" Style="{StaticResource CardBox}" Tag="Address, for example wikipedia.org" Padding="14,0" AutomationProperties.Name="Address"
+                 Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBox Style="{StaticResource CardBox}" Tag="Name (optional)" Padding="14,0" Margin="0,8,0,0" MaxLength="40" AutomationProperties.Name="Name"
+                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+        <DockPanel Margin="0,8,0,0" LastChildFill="False">
+            <Button Style="{StaticResource TextButton}" Content="Remove" Click="OnRemove" Visibility="{Binding IsKnown, Converter={StaticResource VisibleIf}}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Save" Click="OnSave" IsEnabled="{Binding CanSave}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Cancel" Click="OnCancel" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

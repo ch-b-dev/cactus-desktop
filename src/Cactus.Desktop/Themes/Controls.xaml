@@ -6,6 +6,9 @@
     <views:HasValueConverter x:Key="HasValue" />
     <views:IndentConverter x:Key="Indent" />
     <views:VisibleForConverter x:Key="VisibleFor" />
+    <!-- Without a parameter -->
+    <views:VisibleForConverter x:Key="VisibleIfSet" IsReversed="True" />
+    <views:WithShadowConverter x:Key="WithShadow" />
 
     <Style x:Key="FocusRing">
         <Setter Property="Control.Template">
@@ -13,6 +16,16 @@
                 <ControlTemplate>
                     <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="10" />
                 </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Shadow" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.3" />
             </Setter.Value>
         </Setter>
     </Style>
@@ -128,12 +141,25 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
-                            CornerRadius="14" Padding="6" MinWidth="220">
+                    <Grid Margin="12,4,12,18">
+                        <Border Style="{StaticResource Shadow}" CornerRadius="14" />
+                        <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+                                CornerRadius="14" Padding="6" MinWidth="220">
                         <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto" Focusable="False">
                             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </ScrollViewer>
                     </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="1" Margin="12,5" Background="{DynamicResource Outline}" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -173,6 +199,8 @@
 
     <!-- Tag holds the hint. Padding leaves room for things that lie on top. -->
     <Style x:Key="SearchBox" TargetType="TextBox">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Height" Value="36" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
@@ -183,8 +211,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Shape" Background="{DynamicResource Field}" CornerRadius="18"
-                            BorderThickness="1.5" BorderBrush="Transparent">
+                    <Border x:Name="Shape" Background="{TemplateBinding Background}" CornerRadius="18"
+                            BorderThickness="1.5" BorderBrush="{TemplateBinding BorderBrush}">
                         <Grid>
                             <!-- WPF gives the padding of the box to this part by itself -->
                             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
@@ -211,8 +239,13 @@
         </Setter>
     </Style>
 
+    <!-- On a card or in a popup, where the box needs an edge -->
+    <Style x:Key="CardBox" TargetType="TextBox" BasedOn="{StaticResource SearchBox}">
+        <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+    </Style>
+
     <!-- For several lines of text -->
-    <Style x:Key="TextArea" TargetType="TextBox" BasedOn="{StaticResource SearchBox}">
+    <Style x:Key="TextArea" TargetType="TextBox" BasedOn="{StaticResource CardBox}">
         <Setter Property="Height" Value="130" />
         <Setter Property="Padding" Value="14,10" />
         <Setter Property="AcceptsReturn" Value="True" />
@@ -221,7 +254,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Shape" Background="{DynamicResource Field}" CornerRadius="14" BorderThickness="1.5" BorderBrush="Transparent">
+                    <Border x:Name="Shape" Background="{TemplateBinding Background}" CornerRadius="14" BorderThickness="1.5" BorderBrush="{TemplateBinding BorderBrush}">
                         <Grid>
                             <ScrollViewer x:Name="PART_ContentHost" />
                             <TextBlock x:Name="Hint" Margin="16,10" Visibility="Collapsed" IsHitTestVisible="False" Foreground="{DynamicResource QuietText}"
@@ -328,12 +361,115 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <Style x:Key="EmptyText" TargetType="TextBlock">
+    <!-- A small window above the page. The shadow is a shape of its own, because an effect would blur the text. -->
+    <Style x:Key="PopupCard" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Padding" Value="10" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid Margin="12,4,12,18">
+                        <Border Style="{StaticResource Shadow}" />
+                        <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Content is the name. The whole line switches. -->
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <DockPanel Background="Transparent">
+                        <Grid DockPanel.Dock="Right" Width="42" Height="24" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <Border x:Name="Off" CornerRadius="12" Background="{DynamicResource Field}" BorderBrush="{DynamicResource QuietText}" BorderThickness="1.5" />
+                            <Border x:Name="On" CornerRadius="12" Background="{DynamicResource Accent}" Opacity="0" />
+                            <Grid Width="16" Height="16" Margin="4,0" HorizontalAlignment="Left">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform x:Name="Place" />
+                                </Grid.RenderTransform>
+                                <Ellipse Fill="{DynamicResource QuietText}" />
+                                <Ellipse x:Name="OnKnob" Fill="{DynamicResource OnAccent}" Opacity="0" />
+                            </Grid>
+                        </Grid>
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Off" Property="BorderBrush" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Place" Storyboard.TargetProperty="X" To="18" Duration="{x:Static app:Motion.Fast}" />
+                                        <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static app:Motion.Fast}" />
+                                        <DoubleAnimation Storyboard.TargetName="OnKnob" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static app:Motion.Fast}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Place" Storyboard.TargetProperty="X" To="0" Duration="{x:Static app:Motion.Fast}" />
+                                        <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static app:Motion.Fast}" />
+                                        <DoubleAnimation Storyboard.TargetName="OnKnob" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static app:Motion.Fast}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- What can be done with a line of a list. Quiet, because every line has it. -->
+    <Style x:Key="RowAction" TargetType="Button" BasedOn="{StaticResource IconButton}">
         <Setter Property="Foreground" Value="{DynamicResource QuietText}" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Text}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Text}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Why a list is empty. Content is the text, or null when it isn't empty, and Tag a shape. -->
+    <Style x:Key="EmptyState" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
         <Setter Property="VerticalAlignment" Value="Top" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="Margin" Value="24,80,24,0" />
+        <Setter Property="Margin" Value="24,72,24,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <StackPanel>
+                        <Border Width="88" Height="88" CornerRadius="44" Background="{DynamicResource Card}" Margin="0,0,0,18">
+                            <Viewbox Width="36" Height="36">
+                                <Path Style="{StaticResource Icon}" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{DynamicResource Accent}" StrokeThickness="1.6" />
+                            </Viewbox>
+                        </Border>
+                        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource QuietText}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Content" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
@@ -403,13 +539,13 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
-                                <Border x:Name="Shape" Background="{DynamicResource Field}" BorderBrush="Transparent"
+                                <Border x:Name="Shape" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Outline}"
                                         BorderThickness="1.5" CornerRadius="12" Padding="14,8">
                                     <ContentPresenter />
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Outline}" />
+                                        <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource QuietText}" />
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
                                         <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Accent}" />

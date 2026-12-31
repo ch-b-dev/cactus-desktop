@@ -14,6 +14,12 @@ public sealed record StartupOption(string Name, bool RestoreTabs);
 
 public sealed record SleepOption(string Name, int Minutes);
 
+/// <summary>A choice with a picture of itself.</summary>
+public sealed record WallpaperOption(Wallpaper Wallpaper)
+{
+    public string Name => Wallpaper.Name;
+}
+
 public sealed record AccentOption(AccentColor Color)
 {
     public string Name => Color.Name;
@@ -31,6 +37,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
     public IReadOnlyList<SleepOption> SleepOptions { get; } =
         [new("After 5 minutes", 5), new("After 15 minutes", 15), new("After 1 hour", 60), new("Never", 0)];
     public IReadOnlyList<AccentOption> Accents { get; } = [.. AccentColor.All.Select(color => new AccentOption(color))];
+    public IReadOnlyList<WallpaperOption> Wallpapers { get; } = [.. Cactus.Core.Wallpaper.All.Select(wallpaper => new WallpaperOption(wallpaper))];
     public IReadOnlyList<SearchEngine> SearchEngines => SearchEngine.All;
 
     public string Version { get; } = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
@@ -43,6 +50,17 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         set
         {
             if (value is not null) settings.Update(current => current with { DarkTheme = value.Dark });
+        }
+    }
+
+    public bool IsDark => settings.Current.DarkTheme;
+
+    public WallpaperOption? Wallpaper
+    {
+        get => Wallpapers.First(option => option.Wallpaper == settings.Current.GetWallpaper());
+        set
+        {
+            if (value is not null) settings.Update(current => current with { WallpaperId = value.Wallpaper.Id });
         }
     }
 
@@ -88,15 +106,10 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         }
     }
 
-    public IReadOnlyList<SwitchOption> SuggestionOptions { get; } = [new("On", true), new("Off", false)];
-
-    public SwitchOption? Suggestions
+    public bool SuggestSearches
     {
-        get => SuggestionOptions.First(option => option.IsOn == settings.Current.SuggestSearches);
-        set
-        {
-            if (value is not null) settings.Update(current => current with { SuggestSearches = value.IsOn });
-        }
+        get => settings.Current.SuggestSearches;
+        set => settings.Update(current => current with { SuggestSearches = value });
     }
 
     public string SuggestionText => $"Cactus sends what you type to {settings.Current.GetSearchEngine().Name} while you type, but never from private windows. Suggestions from your bookmarks and history stay on this PC, also when this is off.";
@@ -105,11 +118,13 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
     public void Refresh()
     {
         OnPropertyChanged(nameof(Theme));
+        OnPropertyChanged(nameof(IsDark));
+        OnPropertyChanged(nameof(Wallpaper));
         OnPropertyChanged(nameof(Accent));
         OnPropertyChanged(nameof(Engine));
         OnPropertyChanged(nameof(Startup));
         OnPropertyChanged(nameof(Sleep));
-        OnPropertyChanged(nameof(Suggestions));
+        OnPropertyChanged(nameof(SuggestSearches));
         OnPropertyChanged(nameof(SuggestionText));
         Updates.Refresh();
         Blocking.Refresh();

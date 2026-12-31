@@ -5,8 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Cactus.Desktop.ViewModels;
 
-public sealed record BlockingOption(string Name, bool IsOn);
-
 /// <summary>The part of the settings about ads and trackers.</summary>
 public sealed partial class BlockingViewModel : ObservableObject, IDisposable
 {
@@ -21,18 +19,11 @@ public sealed partial class BlockingViewModel : ObservableObject, IDisposable
         blocker.RulesChanged += OnRulesChanged;
     }
 
-    public IReadOnlyList<BlockingOption> Options { get; } = [new("On", true), new("Off", false)];
-
-    public BlockingOption? Option
+    public bool IsOn
     {
-        get => Options.First(option => option.IsOn == settings.Current.BlockAds);
-        set
-        {
-            if (value is not null) settings.Update(current => current with { BlockAds = value.IsOn });
-        }
+        get => settings.Current.BlockAds;
+        set => settings.Update(current => current with { BlockAds = value });
     }
-
-    public bool IsOn => settings.Current.BlockAds;
 
     public string ListText => blocker.ListDate is { } date && blocker.RuleCount > 0
         ? $"{blocker.RuleCount:N0} rules. EasyList and EasyPrivacy are from {date.LocalDateTime:d}. Cactus updates them weekly."
@@ -62,7 +53,6 @@ public sealed partial class BlockingViewModel : ObservableObject, IDisposable
     /// <summary>Another window can have changed the settings.</summary>
     public void Refresh()
     {
-        OnPropertyChanged(nameof(Option));
         OnPropertyChanged(nameof(IsOn));
         OnPropertyChanged(nameof(ListText));
         OnPropertyChanged(nameof(CustomLists));

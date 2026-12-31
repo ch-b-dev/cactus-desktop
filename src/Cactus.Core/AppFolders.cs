@@ -18,5 +18,8 @@ public sealed record AppFolders(string Root)
     /// <summary>The installer of a new version, until it has run.</summary>
     public string Updates => Path.Combine(Root, "Updates");
 
+    /// <summary>The logos of shortcuts and bookmarks.</summary>
+    public string Icons => Path.Combine(Root, "Icons");
+
     public string Settings => Path.Combine(Root, "settings.json");
 }

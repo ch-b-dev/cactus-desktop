@@ -4,6 +4,7 @@ using Cactus.Browser;
 using Cactus.Core.Library;
 using Cactus.Core.Storage;
 using Cactus.Core.Tabs;
+using Cactus.Desktop;
 using Cactus.Desktop.ViewModels;
 using Microsoft.Data.Sqlite;
 
@@ -67,7 +68,7 @@ public sealed class LibraryTests : IDisposable
         var library = await LibraryService.LoadAsync(null);
         library.SetBookmarks(BookmarkState.Empty.AddFolder("Work", null, out var work).Put(new Bookmark("https://a.example/", "A", 1, work.Id)));
         Notice? notice = null;
-        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, shown => notice = shown);
+        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, shown => notice = shown, new SiteIcons());
         bookmarks.Remove(bookmarks.Rows[0]);
         Assert.Empty(library.Bookmarks.Bookmarks);
         library.SetBookmarks(library.Bookmarks.Put(new Bookmark("https://later.example/", "Later", 2)));
@@ -81,7 +82,7 @@ public sealed class LibraryTests : IDisposable
     {
         var library = await LibraryService.LoadAsync(null);
         library.SetBookmarks(BookmarkState.Empty.AddFolder("Work", null, out var work).Put(new Bookmark("https://a.example/", "", 1)));
-        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, _ => { });
+        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, _ => { }, new SiteIcons());
         var editor = bookmarks.Edit(bookmarks.Rows.Single(row => !row.IsFolder));
         editor.Folder = editor.Folders.Single(choice => choice.Id == work.Id);
         editor.Apply();

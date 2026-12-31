@@ -3,6 +3,7 @@ using Cactus.AdBlock;
 using Cactus.Browser;
 using Cactus.Core;
 using Cactus.Core.Library;
+using Cactus.Desktop;
 using Cactus.Desktop.ViewModels;
 
 namespace Cactus.Tests;
@@ -28,7 +29,7 @@ public sealed class BrowserViewModelTests : IDisposable
         settings.Changed += (_, _) => ApplyBlocking();
         ApplyBlocking();
         current.SwitchTo(page);
-        viewModel = new BrowserViewModel(current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, isPrivate: false, inNewTab.Add, _ => Task.CompletedTask, () => { }, url =>
+        viewModel = new BrowserViewModel(current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, new SiteIcons(), isPrivate: false, inNewTab.Add, _ => Task.CompletedTask, () => { }, url =>
         {
             opened.Add(url);
             return true;
@@ -68,7 +69,11 @@ public sealed class BrowserViewModelTests : IDisposable
         page.Show("https://www.news.com/story");
         var library = await LibraryService.LoadAsync(null);
         using var hidden = new BrowserViewModel(
-            current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
+            current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, new SiteIcons(), isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
+        // The start page of private windows doesn't show what the user likes
+        Assert.False(hidden.HasShortcuts);
+        Assert.Equal(Wallpaper.None, hidden.Wallpaper);
+        Assert.Equal(Wallpaper.Dunes, viewModel.Wallpaper);
         hidden.ToggleBlockingHereCommand.Execute(null);
         Assert.False(hidden.IsBlockingHere);
         Assert.True(viewModel.IsBlockingHere);
@@ -147,7 +152,7 @@ public sealed class BrowserViewModelTests : IDisposable
         page.Show(StartPage.Url);
         var library = await LibraryService.LoadAsync(null);
         using var later = new BrowserViewModel(
-            current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
+            current, settings, library, new DownloadService(library), blocker, siteData, new SearchSuggestions(web), updates, new SiteIcons(), isPrivate: true, _ => { }, _ => Task.CompletedTask, () => { }, _ => true);
         Assert.True(later.IsStartPageShown);
         later.OpenPanelCommand.Execute(AppPanel.History);
         Assert.False(later.IsPanelOpen);

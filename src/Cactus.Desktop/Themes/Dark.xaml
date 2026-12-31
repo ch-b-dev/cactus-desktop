@@ -2,6 +2,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="Background" Color="#0F0F0F" />
+    <!-- Behind the parts of a page that belong together -->
+    <SolidColorBrush x:Key="Card" Color="#171717" />
     <SolidColorBrush x:Key="Field" Color="#1C1C1C" />
     <SolidColorBrush x:Key="Menu" Color="#F51C1C1C" />
     <SolidColorBrush x:Key="Hover" Color="#1FFFFFFF" />

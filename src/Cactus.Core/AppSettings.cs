@@ -5,6 +5,13 @@ public sealed record AppSettings
     public string SearchEngineId { get; init; } = SearchEngine.DuckDuckGo.Id;
     public string AccentColorId { get; init; } = AccentColor.Cactus.Id;
     public bool DarkTheme { get; init; } = true;
+
+    /// <summary>The picture behind the start page.</summary>
+    public string WallpaperId { get; init; } = Wallpaper.Dunes.Id;
+
+    /// <summary>The sites on the start page.</summary>
+    public IReadOnlyList<Shortcut> Shortcuts { get; init => field = Shortcut.Clean(value); } = Shortcut.Defaults;
+
     public bool RestoreTabs { get; init; } = true;
     /// <summary>Opens pages with encryption, and asks before it opens one without.</summary>
     public bool HttpsFirst { get; init; } = true;
@@ -40,4 +47,6 @@ public sealed record AppSettings
     public SearchEngine GetSearchEngine() => SearchEngine.FromId(SearchEngineId);
 
     public AccentColor GetAccentColor() => AccentColor.FromId(AccentColorId);
+
+    public Wallpaper GetWallpaper() => Wallpaper.FromId(WallpaperId);
 }

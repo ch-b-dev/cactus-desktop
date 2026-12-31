@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using Cactus.Core;
 using Cactus.Core.Library;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -6,7 +7,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cactus.Desktop.ViewModels;
 
 /// <summary>A line in the list: either a folder or a bookmark.</summary>
-public sealed record BookmarkRow(BookmarkFolder? Folder, Bookmark? Bookmark, int Count)
+/// <param name="Icon">The logo of the site, if it is known.</param>
+public sealed record BookmarkRow(BookmarkFolder? Folder, Bookmark? Bookmark, int Count, ImageSource? Icon = null)
 {
     public bool IsFolder => Folder is not null;
     public string Name => Folder?.Name ?? Bookmark!.Name;
@@ -21,14 +23,17 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     private readonly LibraryService library;
     private readonly Action<string, bool> open;
     private readonly Action<Notice> notify;
+    private readonly SiteIcons icons;
     private long? folder;
 
     /// <param name="open">Opens an address, in a new tab if the second value is true.</param>
-    public BookmarksViewModel(LibraryService library, Action<string, bool> open, Action<Notice> notify)
+    public BookmarksViewModel(LibraryService library, Action<string, bool> open, Action<Notice> notify, SiteIcons icons)
     {
         this.library = library;
         this.open = open;
         this.notify = notify;
+        this.icons = icons;
+        icons.Changed += OnChanged;
         library.BookmarksChanged += OnChanged;
         Refresh();
     }
@@ -47,7 +52,11 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? EmptyText { get; private set; }
 
-    public void Dispose() => library.BookmarksChanged -= OnChanged;
+    public void Dispose()
+    {
+        library.BookmarksChanged -= OnChanged;
+        icons.Changed -= OnChanged;
+    }
 
     public void Open(BookmarkRow row, bool inNewTab)
     {
@@ -128,11 +137,11 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         if (state.FindFolder(folder) is null) folder = null;
         var text = SearchText.Trim();
         Rows = text.Length > 0
-            ? [.. state.Search(text).Select(bookmark => new BookmarkRow(null, bookmark, 0))]
+            ? [.. state.Search(text).Select(bookmark => new BookmarkRow(null, bookmark, 0, icons.Get(bookmark.Url)))]
             :
             [
                 .. state.FoldersIn(folder).Select(inside => new BookmarkRow(inside, null, state.CountIn(inside.Id))),
-                .. state.BookmarksIn(folder).Select(bookmark => new BookmarkRow(null, bookmark, 0))
+                .. state.BookmarksIn(folder).Select(bookmark => new BookmarkRow(null, bookmark, 0, icons.Get(bookmark.Url)))
             ];
         var path = new List<string>();
         for (var step = state.FindFolder(folder); step is not null; step = state.FindFolder(step.ParentId)) path.Insert(0, step.Name);

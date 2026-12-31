@@ -40,13 +40,14 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <param name="reviewDownloads">Opens the warning of the engine about files that it holds back.</param>
     public BrowserViewModel(
         CurrentPage page, SettingsService settings, LibraryService library, DownloadService downloads, AdBlocker blocker, ISiteData siteData, SearchSuggestions suggestions,
-        UpdateService updates, bool isPrivate, Action<string> openInNewTab, Func<DateTime, Task> clearEngineHistory, Action reviewDownloads, Func<string, bool> openInSystemBrowser)
+        UpdateService updates, SiteIcons icons, bool isPrivate, Action<string> openInNewTab, Func<DateTime, Task> clearEngineHistory, Action reviewDownloads, Func<string, bool> openInSystemBrowser)
     {
         this.library = library;
         this.blocker = blocker;
         this.siteData = siteData;
         IsPrivate = isPrivate;
-        Bookmarks = new BookmarksViewModel(library, OpenFromList, notice => Notice = notice);
+        Bookmarks = new BookmarksViewModel(library, OpenFromList, notice => Notice = notice, icons);
+        Shortcuts = new ShortcutsViewModel(settings, icons, OpenFromList, notice => Notice = notice);
         History = new HistoryViewModel(library, OpenFromList, clearEngineHistory);
         Downloads = new DownloadsViewModel(downloads, isPrivate, Open, Review, notice => Notice = notice);
         library.BookmarksChanged += OnBookmarksChanged;
@@ -83,8 +84,16 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     public bool IsPrivate { get; }
 
+    /// <summary>Private windows keep their own look, and don't show which sites the user likes.</summary>
+    public bool HasShortcuts => !IsPrivate;
+
+    public Wallpaper Wallpaper => IsPrivate ? Wallpaper.None : settings.Current.GetWallpaper();
+
+    public bool IsDark => settings.Current.DarkTheme;
+
     public SettingsViewModel Settings { get; }
     public BookmarksViewModel Bookmarks { get; }
+    public ShortcutsViewModel Shortcuts { get; }
     public HistoryViewModel History { get; }
     public DownloadsViewModel Downloads { get; }
     public SuggestionsViewModel AddressSuggestions { get; }
@@ -185,6 +194,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         Settings.Dispose();
         library.BookmarksChanged -= OnBookmarksChanged;
         Bookmarks.Dispose();
+        Shortcuts.Dispose();
         History.Dispose();
         Downloads.Dispose();
     }
@@ -255,6 +265,13 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ClosePanel() => Panel = AppPanel.None;
+
+    /// <summary>Puts this page on the start page.</summary>
+    [RelayCommand]
+    private void AddShortcut()
+    {
+        if (CanBookmark) Shortcuts.AddPage(page.Url, page.Title);
+    }
 
     [RelayCommand]
     private void ZoomIn() => page.Zoom = ZoomLevels.Next(page.Zoom);
@@ -504,6 +521,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     {
         Settings.Refresh();
         UpdateShield();
+        OnPropertyChanged(nameof(Wallpaper));
+        OnPropertyChanged(nameof(IsDark));
     }
 
     private void OpenGoogle()

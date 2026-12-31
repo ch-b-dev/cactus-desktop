@@ -5,8 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Cactus.Desktop.ViewModels;
 
-public sealed record SwitchOption(string Name, bool IsOn);
-
 public sealed record PermissionRow(SavedPermission Saved)
 {
     public string Site => Uri.TryCreate(Saved.Origin, UriKind.Absolute, out var uri) ? uri.Authority : Saved.Origin;
@@ -21,25 +19,16 @@ public sealed record PermissionRow(SavedPermission Saved)
 /// <param name="reload">Shows the page as it is without its data.</param>
 public sealed partial class SecurityViewModel(SettingsService settings, ISiteData siteData, bool isPrivate, Action reload) : ObservableObject
 {
-    public IReadOnlyList<SwitchOption> HttpsOptions { get; } = [new("On", true), new("Off", false)];
-    public IReadOnlyList<SwitchOption> TrackingOptions { get; } = [new("Standard", false), new("Strict", true)];
-
-    public SwitchOption? Https
+    public bool Https
     {
-        get => HttpsOptions.First(option => option.IsOn == settings.Current.HttpsFirst);
-        set
-        {
-            if (value is not null) settings.Update(current => current with { HttpsFirst = value.IsOn });
-        }
+        get => settings.Current.HttpsFirst;
+        set => settings.Update(current => current with { HttpsFirst = value });
     }
 
-    public SwitchOption? Tracking
+    public bool StrictTracking
     {
-        get => TrackingOptions.First(option => option.IsOn == settings.Current.StrictTracking);
-        set
-        {
-            if (value is not null) settings.Update(current => current with { StrictTracking = value.IsOn });
-        }
+        get => settings.Current.StrictTracking;
+        set => settings.Update(current => current with { StrictTracking = value });
     }
 
     /// <summary>Private windows have data of their own.</summary>
@@ -59,7 +48,7 @@ public sealed partial class SecurityViewModel(SettingsService settings, ISiteDat
     public void Refresh()
     {
         OnPropertyChanged(nameof(Https));
-        OnPropertyChanged(nameof(Tracking));
+        OnPropertyChanged(nameof(StrictTracking));
     }
 
     /// <summary>The engine keeps the permissions, so they are only asked for when somebody can see them.</summary>

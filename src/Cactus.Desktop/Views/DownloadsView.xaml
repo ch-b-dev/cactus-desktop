@@ -13,41 +13,46 @@
             <TextBlock Style="{StaticResource PanelTitle}" Text="Downloads" />
         </DockPanel>
         <Grid>
-            <TextBlock Style="{StaticResource EmptyText}" Text="Files you download will show up here."
+            <ContentControl Style="{StaticResource EmptyState}" Content="Files you download will show up here." Tag="{StaticResource DownloadIcon}"
                        Visibility="{Binding IsEmpty, Converter={StaticResource VisibleIf}}" />
             <ItemsControl Style="{StaticResource Rows}" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type models:DownloadRow}">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource CloseIcon}" Visibility="{Binding IsEnded, Converter={StaticResource VisibleIf}}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource CloseIcon}" Visibility="{Binding IsEnded, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     ToolTip="Take off the list" AutomationProperties.Name="{Binding Name, StringFormat=Take off the list: {0}}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource CloseIcon}" Visibility="{Binding IsActive, Converter={StaticResource VisibleIf}}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource CloseIcon}" Visibility="{Binding IsActive, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     ToolTip="Cancel" AutomationProperties.Name="{Binding Name, StringFormat=Cancel {0}}" />
                             <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Review" Visibility="{Binding IsHeld, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.ReviewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     ToolTip="Opens the warning, where you can keep or delete the file" AutomationProperties.Name="{Binding Name, StringFormat=Review {0}}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource PauseIcon}" Visibility="{Binding IsRunning, Converter={StaticResource VisibleIf}}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource PauseIcon}" Visibility="{Binding IsRunning, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.PauseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     ToolTip="Pause" AutomationProperties.Name="{Binding Name, StringFormat=Pause {0}}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource PlayIcon}" Visibility="{Binding CanResume, Converter={StaticResource VisibleIf}}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource PlayIcon}" Visibility="{Binding CanResume, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.ResumeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     ToolTip="Continue" AutomationProperties.Name="{Binding Name, StringFormat=Continue {0}}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource ReloadIcon}" Visibility="{Binding CanTryAgain, Converter={StaticResource VisibleIf}}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource ReloadIcon}" Visibility="{Binding CanTryAgain, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.TryAgainCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     ToolTip="Try again" AutomationProperties.Name="{Binding Name, StringFormat=Try again: {0}}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource FolderIcon}" Visibility="{Binding IsDone, Converter={StaticResource VisibleIf}}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource FolderIcon}" Visibility="{Binding IsDone, Converter={StaticResource VisibleIf}}"
                                     Command="{Binding DataContext.ShowInFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     ToolTip="Show in folder" AutomationProperties.Name="{Binding Name, StringFormat=Show in folder: {0}}" />
                             <Button Style="{StaticResource RowButton}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
-                                <StackPanel>
+                                <DockPanel>
+                                    <Viewbox Width="20" Height="20" Margin="0,0,14,0">
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource FileIcon}" Stroke="{DynamicResource QuietText}" />
+                                    </Viewbox>
+                                    <StackPanel>
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Status}" Foreground="{DynamicResource QuietText}" FontSize="12" TextTrimming="CharacterEllipsis" />
                                     <ProgressBar Style="{StaticResource Progress}" Margin="0,6,0,2" Value="{Binding Progress, Mode=OneWay}"
                                                  IsIndeterminate="{Binding IsUnknownSize}" Visibility="{Binding IsActive, Converter={StaticResource VisibleIf}}" />
-                                </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
                             </Button>
                         </DockPanel>
                     </DataTemplate>

@@ -30,7 +30,7 @@
             </Grid>
         </StackPanel>
         <Grid>
-            <TextBlock Style="{StaticResource EmptyText}" Text="{Binding EmptyText}" />
+            <ContentControl Style="{StaticResource EmptyState}" Content="{Binding EmptyText}" Tag="{StaticResource HistoryIcon}" />
             <ItemsControl Style="{StaticResource Rows}" ItemsSource="{Binding Rows}">
                 <ItemsControl.Resources>
                     <DataTemplate DataType="{x:Type models:HistoryDay}">
@@ -38,7 +38,7 @@
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type models:HistoryRow}">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource CloseIcon}" Click="OnDelete"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource CloseIcon}" Click="OnDelete"
                                     ToolTip="Remove from history" AutomationProperties.Name="{Binding Name, StringFormat=Remove {0}}" />
                             <Button Style="{StaticResource RowButton}" Click="OnOpen" PreviewMouseUp="OnRowMouseUp" AutomationProperties.Name="{Binding Name}">
                                 <DockPanel>

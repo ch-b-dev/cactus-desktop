@@ -53,7 +53,7 @@ public partial class BrowserWindow : Window
         host.PageChanged += (tab, page) => row.UpdatePage(tab, page.IsLoading, page.Icon);
         viewModel = new BrowserViewModel(
             host.Current, services.Settings, services.Library, services.Downloads, services.Blocker, new SiteData(host.GetStartedPageAsync),
-            services.Suggestions, services.Updates, isPrivate,
+            services.Suggestions, services.Updates, services.Icons, isPrivate,
             OpenInNewTab, ClearEngineHistoryAsync, ReviewDownloads, SystemBrowser.Open);
         viewModel.PropertyChanged += OnViewModelChanged;
         // First, or the strip would get the data of the window for a moment

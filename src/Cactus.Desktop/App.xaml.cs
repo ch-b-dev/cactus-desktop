@@ -62,6 +62,8 @@ public partial class App : Application
         // These don't need each other, so they run at the same time
         var loadingSettings = store.LoadAsync();
         var loadingTabs = session.LoadAsync();
+        var icons = new SiteIcons(folders.Icons, new IconFinder());
+        var loadingIcons = icons.LoadAsync();
         var loadingEngine = BrowserEnvironment.CreateAsync(folders.WebData);
         var settings = new SettingsService(store, await loadingSettings);
         var https = new HttpsFirst { IsEnabled = settings.Current.HttpsFirst };
@@ -78,9 +80,11 @@ public partial class App : Application
         var library = await LibraryService.LoadAsync(session.Database);
         settings.Changed += (_, _) => ThemeManager.Apply(Resources, settings.Current);
         ThemeManager.Apply(Resources, settings.Current);
+        await loadingIcons;
+        icons.Follow(settings, library);
 
         services = new BrowserServices(environment, settings, session, library, new DownloadService(library), blocker, https, new IdSource(HighestId(saved)),
-            new SearchSuggestions(), AppUpdate.Create(folders, MakeClient(), InstallUpdate));
+            new SearchSuggestions(), AppUpdate.Create(folders, MakeClient(), InstallUpdate), icons);
         SessionEnding += (_, _) => services.IsEnding = true;
         if (!settings.Current.RestoreTabs)
         {
@@ -132,7 +136,7 @@ public partial class App : Application
     {
         // The last changes are still being written
         if (services is not null)
-            Task.WhenAll(services.Settings.FlushAsync(), services.Session.FlushAsync(), services.Library.FlushAsync()).Wait(TimeSpan.FromSeconds(3));
+            Task.WhenAll(services.Settings.FlushAsync(), services.Session.FlushAsync(), services.Library.FlushAsync(), services.Icons.FlushAsync()).Wait(TimeSpan.FromSeconds(3));
         blocker?.Dispose();
         instance?.Dispose();
         base.OnExit(e);

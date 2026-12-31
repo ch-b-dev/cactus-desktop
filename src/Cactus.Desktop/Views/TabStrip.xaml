@@ -111,11 +111,10 @@
         </ScrollViewer>
         <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="32" Height="32" Content="{StaticResource AddIcon}"
                 Command="{Binding NewTabCommand}" ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab" />
-        <Popup x:Name="GroupEditor" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Placement="Bottom" Closed="OnEditorClosed">
-            <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="14"
-                    Padding="10" Width="260" TextElement.Foreground="{DynamicResource Text}">
+        <Popup x:Name="GroupEditor" HorizontalOffset="-12" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Placement="Bottom" Closed="OnEditorClosed">
+            <ContentControl Style="{StaticResource PopupCard}" Width="284" TextElement.Foreground="{DynamicResource Text}">
                 <StackPanel>
-                    <TextBox x:Name="GroupName" Style="{StaticResource SearchBox}" Tag="Name" Padding="14,0" MaxLength="40"
+                    <TextBox x:Name="GroupName" Style="{StaticResource CardBox}" Tag="Name" Padding="14,0" MaxLength="40"
                              AutomationProperties.Name="Group name" TextChanged="OnGroupEdited" KeyDown="OnGroupNameKey" />
                     <ListBox x:Name="GroupColors" Style="{StaticResource Choices}" Margin="0,10,0,2" SelectionChanged="OnGroupEdited"
                              AutomationProperties.Name="Group color">
@@ -145,7 +144,7 @@
                     <Button Style="{StaticResource EditorButton}" Content="Ungroup and keep tabs" Click="OnUngroup" />
                     <Button Style="{StaticResource EditorButton}" Content="Close group and its tabs" Click="OnCloseGroup" />
                 </StackPanel>
-            </Border>
+            </ContentControl>
         </Popup>
     </Grid>
 </UserControl>

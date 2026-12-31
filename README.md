@@ -6,7 +6,7 @@ A lightweight, privacy-focused browser for Windows, made with C#, WPF and Micros
 
 For Windows 10 (1809 or later) and 11, 64-bit. The installer isn't signed, so SmartScreen warns about it: choose **More info** and **Run anyway** if you trust this source.
 
-**State: all 7 phases are built, version 0.7.1.** Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
+**State: all 7 phases are built, version 0.7.2.** A start page with your own shortcuts and three wallpapers. Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
 
 ## Build
 
@@ -46,6 +46,7 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 - Links to other apps are left to the question of WebView2, except for parts of Windows that attackers use, which are never opened.
 - An installed Cactus can be chosen as the default browser, but only by the user in the Windows settings. Links from other programs open in a normal window, never in a private one. Only `http` and `https` are accepted, and nothing in a link can act as a command line option.
 - Search suggestions send what the user types to the chosen search engine, without cookies. Private windows never do that, complete addresses aren't sent, and it can be switched off. Suggestions from bookmarks and history stay on the PC.
+- The logos of shortcuts come from the sites themselves, also before the first visit: Cactus asks the site for its page and its logo, without cookies. Logos are saved only for shortcuts and bookmarks. Private windows show no shortcuts and add no logos.
 - An installed Cactus asks GitHub once a day for a new version, unless that is switched off, and only installs it when the user says so. It refuses an installer without a valid signature of the key in `AppUpdate.cs`, or with another version than announced.
 
 ## Development
@@ -57,6 +58,8 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 - WebView2 only reports about a download while the page that started it is alive. `TabHost` keeps such a page, hidden, after its tab was closed.
 - The bookmarks file is the HTML format that Cactus for Android and other browsers read and write. The tables `history` and `bookmarks` have the same columns as on Android, plus `folderId`.
 - A restored tab only starts its page when you open it.
+- The wallpapers are drawn by `Desert` with the shapes and colors of Cactus for Android. The colors are in `Wallpaper.cs`.
+- `SiteIcons` only decodes PNG, ICO, JPEG and GIF files, up to 2048 pixels, and refuses white logos, because logos lie on white.
 - `TabHost` puts hidden pages to sleep with `TrySuspendAsync` after the time chosen in Settings. Some pages wake up by themselves, so it looks again every 30 seconds. Pages with sound, downloads, an open question, or permission for notifications, camera or microphone stay awake.
 - `tools/make-installer.ps1 -Test` makes an installer with other names, which doesn't touch an installed Cactus.
 - The WebView2 control closes the whole window when a page closes itself. `WebViewPage.KeepWindowOpen` removes that private handler. After an update of the WebView2 package, run `TabHostTests` to see if it still works.
@@ -65,10 +68,10 @@ dotnet publish src/Cactus.Desktop -c Release -r win-x64 --self-contained -o arti
 
 ## Measured
 
-On one Windows 10 PC, with version 0.7.0. Other PCs and pages give other numbers.
+On one Windows 10 PC. Start and memory of the start page are from version 0.7.2, the rest from 0.7.0. Other PCs and pages give other numbers.
 
-- Start: the window appears after 1.1 to 1.3 seconds, and after about 4 seconds the first time after installing. Precompiled code made the start about 15% faster (median 1103 instead of 1297 ms).
-- Memory with the start page: 224 to 229 MB in 7 processes, including WebView2.
+- Start: the window appears after 1.2 to 1.4 seconds, and after about 5 seconds the first time after installing. Precompiled code made the start about 15% faster (median 1103 instead of 1297 ms).
+- Memory with the start page: 249 to 256 MB in 7 processes, including WebView2.
 - Six open news, video and other sites: about 1970 MB in RAM. With five of them asleep: about 1200 MB. The memory they reserve only falls by 10 to 20%.
 
 ## Licences of others

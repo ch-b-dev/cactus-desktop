@@ -202,6 +202,7 @@ public sealed class TabHost : IDisposable
         {
             page.Visited += (_, _) => services.Library.AddVisit(page.Url, page.Title, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             page.Retitled += (_, _) => services.Library.SetTitle(page.Url, page.Title);
+            page.IconFound += services.Icons.Add;
         }
         page.Changed += (_, _) =>
         {

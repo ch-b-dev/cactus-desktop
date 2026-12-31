@@ -103,6 +103,9 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
     }
 
     public event EventHandler? Changed;
+
+    /// <summary>The logo of the page with this address.</summary>
+    public event Action<string, byte[]>? IconFound;
     public event EventHandler<PageProblem>? Failed;
     public event EventHandler<string>? PopupBlocked;
     public event EventHandler? InsecureFound;
@@ -431,6 +434,8 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
         try
         {
             if (core is null) return;
+            // The next page may be here before its logo
+            var address = core.Source;
             byte[]? icon = null;
             if (core.FaviconUri.Length > 0)
             {
@@ -441,6 +446,7 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
             }
             Icon = icon;
             RaiseChanged();
+            if (icon is not null) IconFound?.Invoke(address, icon);
         }
         catch (Exception error) when (error is COMException or InvalidOperationException)
         {

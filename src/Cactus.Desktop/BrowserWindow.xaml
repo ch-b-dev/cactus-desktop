@@ -133,12 +133,15 @@
                         <MenuItem x:Name="NewTabItem" Header="New tab" InputGestureText="Ctrl+T" Click="OnNewTab" />
                         <MenuItem Header="New window" InputGestureText="Ctrl+N" Click="OnNewWindow" />
                         <MenuItem Header="New private window" InputGestureText="Ctrl+Shift+N" Click="OnNewPrivateWindow" />
+                        <Separator />
                         <MenuItem Header="Bookmarks" InputGestureText="Ctrl+Shift+O"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Bookmarks}" />
                         <MenuItem x:Name="HistoryItem" Header="History" InputGestureText="Ctrl+H"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.History}" />
                         <MenuItem Header="Downloads" InputGestureText="Ctrl+J"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Downloads}" />
+                        <Separator />
+                        <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Forward" InputGestureText="Alt+Right" Command="{Binding ForwardCommand}"
                                   Visibility="{Binding IsCompact, Converter={StaticResource VisibleIf}}" />
                         <MenuItem Header="Home" InputGestureText="Alt+Home" Command="{Binding HomeCommand}"
@@ -150,6 +153,7 @@
                         <MenuItem Header="{Binding ZoomPercent}" HeaderStringFormat="Reset zoom ({0}%)" InputGestureText="Ctrl+0"
                                   Command="{Binding ResetZoomCommand}" IsEnabled="{Binding IsZoomed}" />
                         <MenuItem Header="Full screen" InputGestureText="F11" Command="{Binding ToggleFullScreenCommand}" />
+                        <Separator />
                         <MenuItem Header="Settings" InputGestureText="Ctrl+," Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Settings}" />
                     </ContextMenu>
                 </Button.ContextMenu>
@@ -247,7 +251,38 @@
         </DockPanel>
         <!-- Always takes up its two pixels, so the page doesn't move when loading ends -->
         <Border x:Name="LoadingLine" DockPanel.Dock="Top" Height="2">
-            <Border Background="{DynamicResource Accent}" Visibility="{Binding IsLoading, Converter={StaticResource VisibleIf}}" />
+            <!-- A light that runs along the line -->
+            <Border Background="{DynamicResource Accent}" Visibility="{Binding IsLoading, Converter={StaticResource VisibleIf}}">
+                <Border.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <LinearGradientBrush.RelativeTransform>
+                            <TranslateTransform X="-0.6" />
+                        </LinearGradientBrush.RelativeTransform>
+                        <GradientStop Offset="0" Color="#33000000" />
+                        <GradientStop Offset="0.3" Color="Black" />
+                        <GradientStop Offset="0.6" Color="#33000000" />
+                    </LinearGradientBrush>
+                </Border.OpacityMask>
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="Running">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.OpacityMask).(Brush.RelativeTransform).(TranslateTransform.X)"
+                                                             From="-0.6" To="1" Duration="0:0:1.2" RepeatBehavior="Forever" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="Running" />
+                                </DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+            </Border>
         </Border>
         <Border DockPanel.Dock="Top" Background="{DynamicResource AccentContainer}" CornerRadius="14" Margin="8,4,8,8" Padding="16,6,6,6">
             <Border.Style>
@@ -316,14 +351,14 @@
             <views:HistoryView x:Name="HistoryPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.History}}" />
             <views:DownloadsView x:Name="DownloadsPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Downloads}}" />
             <views:SuggestionsPopup x:Name="AddressPopup" DataContext="{Binding AddressSuggestions}" PlacementTarget="{Binding ElementName=AddressBox}" />
-            <Popup x:Name="EditorPopup" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade" Closed="OnEditorClosed">
-                <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16" Padding="10">
+            <Popup x:Name="EditorPopup" HorizontalOffset="-12" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade" Closed="OnEditorClosed">
+                <ContentControl Style="{StaticResource PopupCard}">
                     <views:BookmarkEditor x:Name="Editor" />
-                </Border>
+                </ContentControl>
             </Popup>
-            <Popup x:Name="SitePopup" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade"
+            <Popup x:Name="SitePopup" HorizontalOffset="-12" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade"
                    PlacementTarget="{Binding ElementName=SiteButton}">
-                <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16" Padding="10">
+                <ContentControl Style="{StaticResource PopupCard}">
                     <StackPanel Width="320">
                         <TextBlock Text="{Binding Site}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" Margin="12,4,12,6" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding ConnectionText}" Foreground="{DynamicResource QuietText}" Margin="12,0,12,8" TextWrapping="Wrap" />
@@ -331,7 +366,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource CloseIcon}" ToolTip="Forget this decision"
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" Content="{StaticResource CloseIcon}" ToolTip="Forget this decision"
                                                 Command="{Binding DataContext.ForgetSitePermissionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
                                                 AutomationProperties.Name="{Binding Name, StringFormat=Forget {0}}" />
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Foreground="{DynamicResource QuietText}" VerticalAlignment="Center" Margin="8,0" />
@@ -344,11 +379,11 @@
                         <Button Style="{StaticResource EditorButton}" Content="Security settings" Click="OnSiteChoice"
                                 Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Settings}" />
                     </StackPanel>
-                </Border>
+                </ContentControl>
             </Popup>
-            <Popup x:Name="ShieldPopup" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade"
+            <Popup x:Name="ShieldPopup" HorizontalOffset="-12" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" PopupAnimation="Fade"
                    PlacementTarget="{Binding ElementName=ShieldButton}">
-                <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16" Padding="10">
+                <ContentControl Style="{StaticResource PopupCard}">
                     <StackPanel Width="280">
                         <TextBlock Text="{Binding Site}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" Margin="12,4,12,6" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding BlockedText}" Foreground="{DynamicResource QuietText}" Margin="12,0,12,8" TextWrapping="Wrap" />
@@ -367,7 +402,7 @@
                         <Button Style="{StaticResource EditorButton}" Content="Blocking settings" Click="OnShieldChoice"
                                 Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Settings}" />
                     </StackPanel>
-                </Border>
+                </ContentControl>
             </Popup>
             <!-- A popup, because nothing else can lie on top of the web page -->
             <Popup x:Name="FullScreenHint" AllowsTransparency="True" Placement="Center" PopupAnimation="Fade" Focusable="False"

@@ -4,7 +4,7 @@
              Width="300">
     <StackPanel>
         <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="12,4,12,10" />
-        <TextBox x:Name="NameBox" Style="{StaticResource SearchBox}" Tag="Name" Padding="14,0" AutomationProperties.Name="Name"
+        <TextBox x:Name="NameBox" Style="{StaticResource CardBox}" Tag="Name" Padding="14,0" AutomationProperties.Name="Name"
                  Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
         <StackPanel Visibility="{Binding HasPlace, Converter={StaticResource VisibleIf}}">
             <TextBlock Text="Folder" Foreground="{DynamicResource QuietText}" FontSize="12" Margin="12,12,12,4" />

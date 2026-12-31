@@ -12,7 +12,7 @@ namespace Cactus.Desktop;
 public sealed record BrowserServices(
     BrowserEnvironment Environment, SettingsService Settings, SessionService Session, LibraryService Library,
     DownloadService Downloads, AdBlocker Blocker, HttpsFirst Https, IdSource Ids,
-    SearchSuggestions Suggestions, UpdateService Updates)
+    SearchSuggestions Suggestions, UpdateService Updates, SiteIcons Icons)
 {
     /// <summary>Windows is shutting down and closes the windows, so all of them must come back later.</summary>
     public bool IsEnding { get; set; }

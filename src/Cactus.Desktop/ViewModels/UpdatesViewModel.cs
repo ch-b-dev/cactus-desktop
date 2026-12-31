@@ -20,15 +20,10 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public bool IsSupported => updates.IsSupported;
 
-    public IReadOnlyList<SwitchOption> Options { get; } = [new("Check every day", true), new("Only when I ask", false)];
-
-    public SwitchOption? Option
+    public bool ChecksDaily
     {
-        get => Options.First(option => option.IsOn == settings.Current.CheckForUpdates);
-        set
-        {
-            if (value is not null) settings.Update(current => current with { CheckForUpdates = value.IsOn });
-        }
+        get => settings.Current.CheckForUpdates;
+        set => settings.Update(current => current with { CheckForUpdates = value });
     }
 
     private bool CanInstall => updates.State.Status is UpdateStatus.Available or UpdateStatus.InstallFailed;
@@ -49,7 +44,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         _ => null
     };
 
-    public void Refresh() => OnPropertyChanged(nameof(Option));
+    public void Refresh() => OnPropertyChanged(nameof(ChecksDaily));
 
     public void Dispose() => updates.Changed -= OnChanged;
 

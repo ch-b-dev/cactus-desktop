@@ -21,12 +21,18 @@ public static class AddressInput
     public static string? ToUrl(string typed, SearchEngine engine)
     {
         var text = typed.Trim();
-        if (text.Length == 0) return null;
+        return text.Length == 0 ? null : ToAddress(text) ?? engine.SearchUrl(text);
+    }
+
+    /// <summary>The page for a typed address. Null when it is something else.</summary>
+    public static string? ToAddress(string typed)
+    {
+        var text = typed.Trim();
         if (WebUrl.IsMatch(text)) return text;
         if (Domain.IsMatch(text)) return "https://" + text;
         // Devices on the local network rarely have a certificate
         if (Local.IsMatch(text)) return "http://" + text;
-        return engine.SearchUrl(text);
+        return null;
     }
 
     /// <summary>A shorter form for the address bar. Plain HTTP stays visible, because it isn't secure.</summary>
