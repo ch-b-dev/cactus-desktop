@@ -24,6 +24,9 @@ public sealed record AppSettings
     /// <summary>Holding the right button and moving the mouse goes back or forward, or to another tab.</summary>
     public bool MouseGestures { get; init; } = true;
 
+    /// <summary>The desktop shines through the bars of the window.</summary>
+    public bool GlassBars { get; init; }
+
     public bool RestoreTabs { get; init; } = true;
     /// <summary>Opens pages with encryption, and asks before it opens one without.</summary>
     public bool HttpsFirst { get; init; } = true;

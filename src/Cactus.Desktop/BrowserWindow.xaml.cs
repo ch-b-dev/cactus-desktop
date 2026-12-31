@@ -41,6 +41,7 @@ public partial class BrowserWindow : Window
     private readonly CommandBoxViewModel commandBox;
     private readonly DispatcherTimer hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private WindowState stateBeforeFullScreen;
+    private bool hadGlass;
 
     /// <param name="saved">The tabs from last time, or null for a new window with the start page.</param>
     /// <param name="popupUrl">A page opened this window for this address. It has no tabs and isn't saved.</param>
@@ -725,6 +726,8 @@ public partial class BrowserWindow : Window
         if (!isPopup) AddFor(viewModel.VerticalTabsText, "Ctrl+Shift+,", viewModel.ToggleVerticalTabsCommand, words: "vertical horizontal sidebar list");
         AddFor("Full screen", "F11", viewModel.ToggleFullScreenCommand);
         if (!isPrivate && !isPopup) AddFor(viewModel.BookmarksBarText, "Ctrl+Shift+B", viewModel.ToggleBookmarksBarCommand);
+        Add(services.Settings.Current.GlassBars ? "Turn off the glass look" : "Turn on the glass look", "",
+            () => services.Settings.Update(current => current with { GlassBars = !current.GlassBars }), "transparent blur bars");
         Add(viewModel.IsDark ? "Use the light theme" : "Use the dark theme", "", () => services.Settings.Update(current => current with { DarkTheme = !current.DarkTheme }), "night day color mode");
         return items;
     }
@@ -923,6 +926,10 @@ public partial class BrowserWindow : Window
 
     private void UpdateWindowTheme()
     {
+        var isGlass = services.Settings.Current.GlassBars;
+        // Without it, the window never was anything else than solid
+        if (isGlass || hadGlass) GlassWindow.Apply(this, PageArea, isGlass);
+        hadGlass = isGlass;
         var dark = services.Settings.Current.DarkTheme ? 1 : 0;
         // Older Windows versions don't know this and keep the light frame
         _ = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, UseImmersiveDarkMode, ref dark, sizeof(int));

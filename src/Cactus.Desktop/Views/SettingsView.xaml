@@ -143,6 +143,13 @@
             <TextBlock Style="{StaticResource Section}" Text="Tabs and windows" />
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
+                    <CheckBox Style="{StaticResource SwitchLine}" IsChecked="{Binding GlassBars}" AutomationProperties.Name="Glass look">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SwitchName}" Text="Glass look" />
+                            <TextBlock Style="{StaticResource SwitchText}" Text="What is behind the window shines through the bars, blurred." />
+                        </StackPanel>
+                    </CheckBox>
+                    <Border Style="{StaticResource Line}" />
                     <CheckBox Style="{StaticResource SwitchLine}" IsChecked="{Binding VerticalTabs}" AutomationProperties.Name="Tabs on the left">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SwitchName}" Text="Tabs on the left" />

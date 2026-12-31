@@ -364,7 +364,7 @@
                 <TextBlock Text="{Binding QuestionText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
             </DockPanel>
         </Border>
-        <Grid>
+        <Grid x:Name="PageArea">
             <!-- One page per tab. Hidden and not collapsed, because the engine needs the size of its place -->
             <views:PagesPanel x:Name="Pages">
                 <views:PagesPanel.Style>

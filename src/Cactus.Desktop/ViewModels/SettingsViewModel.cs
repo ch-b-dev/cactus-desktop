@@ -82,6 +82,12 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         set => settings.Update(current => current with { MouseGestures = value });
     }
 
+    public bool GlassBars
+    {
+        get => settings.Current.GlassBars;
+        set => settings.Update(current => current with { GlassBars = value });
+    }
+
     public AccentOption? Accent
     {
         get => Accents.First(accent => accent.Color == settings.Current.GetAccentColor());
@@ -140,6 +146,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         OnPropertyChanged(nameof(Wallpaper));
         OnPropertyChanged(nameof(Accent));
         OnPropertyChanged(nameof(ShowBookmarksBar));
+        OnPropertyChanged(nameof(GlassBars));
         OnPropertyChanged(nameof(VerticalTabs));
         OnPropertyChanged(nameof(MouseGestures));
         OnPropertyChanged(nameof(Engine));
