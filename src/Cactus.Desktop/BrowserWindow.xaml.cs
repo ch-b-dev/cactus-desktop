@@ -205,6 +205,9 @@ public partial class BrowserWindow : Window
             case (Key.K, ModifierKeys.Control):
                 FindAnything();
                 break;
+            case (Key.F9, ModifierKeys.None):
+                ToggleReader();
+                break;
             case (Key.D, ModifierKeys.Control) when !IsInFullScreen:
                 EditBookmark();
                 break;
@@ -545,6 +548,7 @@ public partial class BrowserWindow : Window
         {
             Add(viewModel.IsBookmarked ? "Edit bookmark" : "Bookmark this page", "Ctrl+D", () => Dispatcher.BeginInvoke(EditBookmark, DispatcherPriority.Background), "add save favorite");
             AddFor("Add to start page", "", viewModel.AddShortcutCommand, words: "shortcut");
+            if (viewModel.HasArticle) Add("Reader", "F9", ToggleReader, "article read text only simple view");
             Add("Send to phone", "", () => Dispatcher.BeginInvoke(SendToPhone, DispatcherPriority.Background), "qr code share scan mobile");
         }
         AddFor("Back", "Alt+Left", viewModel.BackCommand);
@@ -562,6 +566,18 @@ public partial class BrowserWindow : Window
         if (!isPrivate && !isPopup) AddFor(viewModel.BookmarksBarText, "Ctrl+Shift+B", viewModel.ToggleBookmarksBarCommand);
         Add(viewModel.IsDark ? "Use the light theme" : "Use the dark theme", "", () => services.Settings.Update(current => current with { DarkTheme = !current.DarkTheme }), "night day color mode");
         return items;
+    }
+
+    private void OnReader(object sender, RoutedEventArgs e) => ToggleReader();
+
+    private async void ToggleReader()
+    {
+        if (!viewModel.CanBookmark || host.Shown is not { } page) return;
+        var colors = new ReaderColors(ColorOf("Background"), ColorOf("Text"), ColorOf("QuietText"), ColorOf("Accent"), ColorOf("Field"), viewModel.IsDark ? "dark" : "light");
+        if (await page.ToggleReaderAsync(colors)) page.View.Focus();
+        else viewModel.ShowNotice("Cactus found no article on this page.");
+
+        string ColorOf(string name) => FindResource(name) is System.Windows.Media.SolidColorBrush { Color: var color } ? $"rgb({color.R}, {color.G}, {color.B})" : "inherit";
     }
 
     private void OnSendToPhone(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(SendToPhone, DispatcherPriority.Background);

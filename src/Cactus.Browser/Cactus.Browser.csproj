@@ -10,4 +10,7 @@
     <ProjectReference Include="..\Cactus.AdBlock\Cactus.AdBlock.csproj" />
     <ProjectReference Include="..\Cactus.Core\Cactus.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Reader.js" LogicalName="Reader.js" />
+  </ItemGroup>
 </Project>

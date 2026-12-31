@@ -30,6 +30,9 @@ public interface IBrowserPage
     /// <summary>The page wants the whole screen, for example for a video.</summary>
     bool WantsFullScreen { get; }
 
+    /// <summary>The page has an article that can be shown without everything around it.</summary>
+    bool HasArticle => false;
+
     /// <summary>1 is the normal size.</summary>
     double Zoom { get; set; }
 

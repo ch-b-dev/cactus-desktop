@@ -138,7 +138,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public string SplitText => IsSplit ? "Close split view" : "Split view";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStartPageShown), nameof(IsWebPageShown), nameof(ArePagesShown), nameof(IsPanelOpen), nameof(CanBookmark))]
+    [NotifyPropertyChangedFor(nameof(IsStartPageShown), nameof(IsWebPageShown), nameof(ArePagesShown), nameof(IsPanelOpen), nameof(CanBookmark), nameof(HasArticle))]
     public partial AppPanel Panel { get; private set; }
 
     public bool IsPanelOpen => Panel != AppPanel.None;
@@ -174,6 +174,9 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <summary>The decisions for the site of this page. They are loaded when its menu opens.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<PermissionRow> SitePermissions { get; private set; } = [];
+
+    /// <summary>The page has an article for the reader.</summary>
+    public bool HasArticle => CanBookmark && page.HasArticle;
 
     /// <summary>The shield is only there when there is something to choose for this site.</summary>
     public bool IsShieldShown => CanBookmark && blocker.IsEnabled;
@@ -485,6 +488,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     {
         IsBookmarked = library.Bookmarks.Find(page.Url) is not null;
         OnPropertyChanged(nameof(CanBookmark));
+        OnPropertyChanged(nameof(HasArticle));
     }
 
     private void OnSwitched()

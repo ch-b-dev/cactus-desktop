@@ -92,6 +92,8 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
     public bool CanGoBack => core?.CanGoBack ?? false;
     public bool CanGoForward => core?.CanGoForward ?? false;
 
+    public bool HasArticle { get; private set; }
+
     public int BlockedCount { get; private set; }
     public string? InsecureUrl { get; private set; }
     public PermissionQuestion? Question => questions.TryPeek(out var question) ? question : null;
@@ -199,6 +201,7 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
             DropQuestions();
             LoadFailed = false;
             Problem = null;
+            HasArticle = false;
             SetLoading(true);
         };
         core.ContentLoading += (_, e) =>
@@ -222,6 +225,7 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
                 (CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted);
             SetLoading(false);
             if (e.IsSuccess) Visit();
+            if (e.IsSuccess) LookForArticle(TimeSpan.Zero);
             var isRefused = isCertificateRefused && !e.IsSuccess;
             if (e.NavigationId == upgrade)
             {
@@ -241,7 +245,11 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
             Url = core?.Source ?? Url;
             RaiseChanged();
             // Sites such as YouTube change the address without loading a new page
-            if (!e.IsNewDocument) Visit();
+            if (!e.IsNewDocument)
+            {
+                Visit();
+                LookForArticle(TimeSpan.FromSeconds(1));
+            }
         };
         core.HistoryChanged += (_, _) => RaiseChanged();
         core.DocumentTitleChanged += (_, _) =>
@@ -686,6 +694,22 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
         {
             // The page is gone already
         }
+    }
+
+    /// <summary>Shows only the article, or the whole page again. False when there is no article.</summary>
+    public async Task<bool> ToggleReaderAsync(ReaderColors colors) =>
+        core is not null && AddressInput.IsWebUrl(core.Source) && await Reader.ToggleAsync(core, colors);
+
+    /// <param name="wait">For pages that load their content after they changed the address.</param>
+    private async void LookForArticle(TimeSpan wait)
+    {
+        await Task.Delay(wait);
+        if (disposed || core is null || core.IsSuspended || !AddressInput.IsWebUrl(core.Source)) return;
+        var url = core.Source;
+        var found = await Reader.FindsArticleAsync(core);
+        if (disposed || core.Source != url || HasArticle == found) return;
+        HasArticle = found;
+        RaiseChanged();
     }
 
     private void Visit()

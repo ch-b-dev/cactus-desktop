@@ -14,6 +14,7 @@ public sealed class CurrentPage : IBrowserPage
     public PageProblem? Problem => page?.Problem;
     public bool LoadFailed => page?.LoadFailed ?? false;
     public bool WantsFullScreen => page?.WantsFullScreen ?? false;
+    public bool HasArticle => page?.HasArticle ?? false;
     public bool CanGoBack => page?.CanGoBack ?? false;
     public bool CanGoForward => page?.CanGoForward ?? false;
     public int BlockedCount => page?.BlockedCount ?? 0;

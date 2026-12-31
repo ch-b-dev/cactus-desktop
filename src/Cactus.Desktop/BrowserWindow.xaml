@@ -185,9 +185,19 @@
                     <TextBox.Style>
                         <Style TargetType="TextBox" BasedOn="{StaticResource SearchBox}">
                             <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasArticle}" Value="True">
+                                    <Setter Property="Padding" Value="38,0,106,0" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsZoomed}" Value="True">
                                     <Setter Property="Padding" Value="38,0,136,0" />
                                 </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasArticle}" Value="True" />
+                                        <Condition Binding="{Binding IsZoomed}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Padding" Value="38,0,166,0" />
+                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBox.Style>
@@ -249,10 +259,15 @@
                         </Style>
                     </Button.Style>
                 </Button>
-                <Button Style="{StaticResource BaseButton}" HorizontalAlignment="Right" Height="28" Padding="10,0" Margin="0,0,70,0"
-                        Content="{Binding ZoomPercent}" ContentStringFormat="{}{0}%" Command="{Binding ResetZoomCommand}"
-                        Visibility="{Binding IsZoomed, Converter={StaticResource VisibleIf}}"
-                        ToolTip="Reset zoom (Ctrl+0)" AutomationProperties.Name="Reset zoom" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,70,0">
+                    <Button Style="{StaticResource BaseButton}" Height="28" Padding="10,0"
+                            Content="{Binding ZoomPercent}" ContentStringFormat="{}{0}%" Command="{Binding ResetZoomCommand}"
+                            Visibility="{Binding IsZoomed, Converter={StaticResource VisibleIf}}"
+                            ToolTip="Reset zoom (Ctrl+0)" AutomationProperties.Name="Reset zoom" />
+                    <Button x:Name="ReaderButton" Style="{StaticResource IconButton}" Width="30" Height="28" Content="{StaticResource ReaderIcon}" Click="OnReader"
+                            Visibility="{Binding HasArticle, Converter={StaticResource VisibleIf}}"
+                            ToolTip="Only show the article (F9)" AutomationProperties.Name="Reader" />
+                </StackPanel>
             </Grid>
         </DockPanel>
         <views:BookmarksBar x:Name="BookmarksRow" DockPanel.Dock="Top"

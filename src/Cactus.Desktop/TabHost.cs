@@ -118,6 +118,9 @@ public sealed class TabHost : IDisposable
 
     public void Focus() => shown?.View.Focus();
 
+    /// <summary>The page of the selected tab.</summary>
+    public WebViewPage? Shown => shown;
+
     public void SetDark(bool dark)
     {
         foreach (var page in pages.Values) page.SetDark(dark);
