@@ -31,6 +31,10 @@ public sealed partial class TabViewModel(long id) : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; private set; }
 
+    /// <summary>Shown next to the selected tab.</summary>
+    [ObservableProperty]
+    public partial bool IsBeside { get; set; }
+
     [ObservableProperty]
     public partial bool IsLoading { get; private set; }
 
@@ -143,6 +147,22 @@ public sealed partial class TabsViewModel : ObservableObject
     {
         if (known.TryGetValue(id, out var item)) ((TabViewModel)item).UpdatePage(isLoading, icon, sound);
     }
+
+    /// <summary>The user wants to see a tab next to the selected one, or to end that.</summary>
+    public event Action<long>? SplitWanted;
+
+    /// <summary>The tab that is shown next to the selected one, or null.</summary>
+    public long? BesideId
+    {
+        get;
+        set
+        {
+            field = value;
+            foreach (var tab in known.Values.OfType<TabViewModel>()) tab.IsBeside = tab.Id == value;
+        }
+    }
+
+    public void ToggleSplit(long id) => SplitWanted?.Invoke(id);
 
     public bool IsMuted(long id) => known.TryGetValue(id, out var item) && item is TabViewModel { Sound: TabSound.Muted };
 

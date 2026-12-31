@@ -96,6 +96,10 @@
                         <StopStoryboard BeginStoryboardName="Turning" />
                     </DataTrigger.ExitActions>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding IsBeside}" Value="True">
+                    <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Field}" />
+                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Text}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Sound}" Value="{x:Static vm:TabSound.Playing}">
                     <Setter TargetName="SoundButton" Property="Visibility" Value="Visible" />
                 </DataTrigger>

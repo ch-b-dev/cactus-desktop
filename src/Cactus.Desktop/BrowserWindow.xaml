@@ -143,6 +143,7 @@
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.History}" />
                         <MenuItem Header="Downloads" InputGestureText="Ctrl+J"
                                   Command="{Binding OpenPanelCommand}" CommandParameter="{x:Static models:AppPanel.Downloads}" />
+                        <MenuItem x:Name="SplitItem" Header="{Binding SplitText}" InputGestureText="Ctrl+Shift+E" Click="OnSplit" />
                         <MenuItem x:Name="VerticalTabsItem" Header="{Binding VerticalTabsText}" InputGestureText="Ctrl+Shift+," Command="{Binding ToggleVerticalTabsCommand}" />
                         <Separator />
                         <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
@@ -345,18 +346,18 @@
         </Border>
         <Grid>
             <!-- One page per tab. Hidden and not collapsed, because the engine needs the size of its place -->
-            <Grid x:Name="Pages">
-                <Grid.Style>
-                    <Style TargetType="Grid">
+            <views:PagesPanel x:Name="Pages">
+                <views:PagesPanel.Style>
+                    <Style TargetType="views:PagesPanel">
                         <Setter Property="Visibility" Value="Hidden" />
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsWebPageShown}" Value="True">
+                            <DataTrigger Binding="{Binding ArePagesShown}" Value="True">
                                 <Setter Property="Visibility" Value="Visible" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </Grid.Style>
-            </Grid>
+                </views:PagesPanel.Style>
+            </views:PagesPanel>
             <views:StartPageView x:Name="StartView" Visibility="{Binding IsStartPageShown, Converter={StaticResource VisibleIf}}" />
             <views:SettingsView x:Name="SettingsPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Settings}}" />
             <views:BookmarksView x:Name="BookmarksPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Bookmarks}}" />

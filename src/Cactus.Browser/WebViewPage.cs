@@ -12,8 +12,17 @@ namespace Cactus.Browser;
 /// <summary>Makes a place for a page that another page opens, and returns the page inside it.</summary>
 public delegate Task<WebViewPage> OpenWindow(string url, CoreWebView2WindowFeatures features);
 
+public enum LinkTarget
+{
+    Tab,
+
+    /// <summary>Next to the page with the link.</summary>
+    Split,
+    PrivateWindow
+}
+
 /// <summary>The user chose a link in the menu of a page.</summary>
-public sealed record LinkChoice(string Url, bool InPrivateWindow);
+public sealed record LinkChoice(string Url, LinkTarget Target);
 
 /// <summary>A page in its own WebView2 control. The engine only starts when the page is needed.</summary>
 public sealed class WebViewPage : IBrowserPage, IDisposable
@@ -699,13 +708,14 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
             items.RemoveAt(i);
             place = i;
         }
-        if (!IsPrivate) Add("Open link in private window", inPrivateWindow: true);
-        Add("Open link in new tab", inPrivateWindow: false);
+        if (!IsPrivate) Add("Open link in private window", LinkTarget.PrivateWindow);
+        Add("Open link in split view", LinkTarget.Split);
+        Add("Open link in new tab", LinkTarget.Tab);
 
-        void Add(string label, bool inPrivateWindow)
+        void Add(string label, LinkTarget target)
         {
             var item = environment.CreateContextMenuItem(label, null, CoreWebView2ContextMenuItemKind.Command);
-            item.CustomItemSelected += (_, _) => LinkChosen?.Invoke(this, new LinkChoice(link, inPrivateWindow));
+            item.CustomItemSelected += (_, _) => LinkChosen?.Invoke(this, new LinkChoice(link, target));
             items.Insert(place, item);
         }
     }

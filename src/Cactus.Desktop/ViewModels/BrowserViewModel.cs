@@ -127,11 +127,18 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public partial Notice? Notice { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStartPageShown), nameof(IsWebPageShown))]
+    [NotifyPropertyChangedFor(nameof(IsStartPageShown), nameof(IsWebPageShown), nameof(ArePagesShown))]
     public partial bool IsStartPage { get; private set; }
 
+    /// <summary>Two tabs are shown next to each other.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStartPageShown), nameof(IsWebPageShown), nameof(IsPanelOpen), nameof(CanBookmark))]
+    [NotifyPropertyChangedFor(nameof(ArePagesShown), nameof(SplitText))]
+    public partial bool IsSplit { get; set; }
+
+    public string SplitText => IsSplit ? "Close split view" : "Split view";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStartPageShown), nameof(IsWebPageShown), nameof(ArePagesShown), nameof(IsPanelOpen), nameof(CanBookmark))]
     public partial AppPanel Panel { get; private set; }
 
     public bool IsPanelOpen => Panel != AppPanel.None;
@@ -144,6 +151,9 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public bool IsStartPageShown => IsStartPage && !IsPanelOpen;
 
     public bool IsWebPageShown => !IsStartPage && !IsPanelOpen;
+
+    /// <summary>The page next to the start page has to stay on the screen.</summary>
+    public bool ArePagesShown => !IsPanelOpen && (!IsStartPage || IsSplit);
 
     /// <summary>What the site asks for, or null.</summary>
     [ObservableProperty]

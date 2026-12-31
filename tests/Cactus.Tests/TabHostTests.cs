@@ -247,6 +247,42 @@ public sealed class TabHostTests : IDisposable
     });
 
     [Fact]
+    public async Task TwoTabsCanBeSeenTogether() => await RunAsync(async (tabs, host, window) =>
+    {
+        var left = tabs.Add(address + "left");
+        var leftPage = await GetPageAsync(host, "left");
+        var right = tabs.Add(address + "right");
+        var rightPage = await GetPageAsync(host, "right");
+        var third = tabs.Add(address + "third");
+        await GetPageAsync(host, "third");
+        bool IsSeen(WebViewPage page) => page.View.Visibility == Visibility.Visible;
+        tabs.Select(left.Id);
+        host.OpenSplit(left.Id, right.Id);
+        Assert.True(IsSeen(leftPage) && IsSeen(rightPage));
+        Assert.Equal(right.Id, host.BesideId);
+        // What the user sees never falls asleep
+        await host.PutToSleepAsync(Environment.TickCount64 + 60 * 60_000);
+        Assert.False(host.IsAsleep(left.Id) || host.IsAsleep(right.Id));
+        Assert.True(host.IsAsleep(third.Id));
+        // Other tabs are alone, and the pair comes back
+        tabs.Select(third.Id);
+        Assert.False(IsSeen(leftPage) || IsSeen(rightPage));
+        Assert.Null(host.BesideId);
+        tabs.Select(right.Id);
+        Assert.True(IsSeen(leftPage) && IsSeen(rightPage));
+        Assert.Equal("right", host.Current.Title);
+        // The start page is drawn by the app
+        rightPage.Navigate(StartPage.Url);
+        Assert.False(IsSeen(rightPage));
+        rightPage.Navigate(address + "again");
+        await WaitAsync(() => host.Current.Title == "again");
+        Assert.True(IsSeen(rightPage));
+        tabs.Close(right.Id);
+        Assert.Null(host.Split);
+        Assert.Equal(2, ((Panel)window.Content).Children.Count);
+    });
+
+    [Fact]
     public async Task ADownloadOutlivesItsTab() => await RunAsync(async (tabs, host, window) =>
     {
         tabs.Add(address + "stays");

@@ -3,8 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Cactus.Browser;
+using Cactus.Core;
 using Cactus.Core.Tabs;
 using Cactus.Desktop.ViewModels;
+using Cactus.Desktop.Views;
 using Microsoft.Web.WebView2.Core;
 
 namespace Cactus.Desktop;
@@ -27,6 +29,9 @@ public sealed class TabHost : IDisposable
     // Their tabs are closed, but their downloads still run
     private readonly List<WebViewPage> leaving = [];
     private WebViewPage? shown;
+
+    // The shown page, and the one next to it
+    private readonly HashSet<WebViewPage> visible = [];
     private bool opensFromPage;
 
     /// <param name="panel">The place for the pages, one on top of the other.</param>
@@ -42,6 +47,7 @@ public sealed class TabHost : IDisposable
         this.isPrivate = isPrivate;
         services.Downloads.Changed += OnDownloadsChanged;
         opensFromPage = isPopup;
+        if (panel is PagesPanel places) places.SideClicked += SelectSide;
         tabs.Changed += (_, _) => Sync();
         Sync();
         opensFromPage = false;
@@ -53,6 +59,48 @@ public sealed class TabHost : IDisposable
 
     /// <summary>Something about the page of a tab changed.</summary>
     public event Action<long, WebViewPage>? PageChanged;
+
+    /// <summary>Two tabs that are shown together, as long as one of them is selected.</summary>
+    public (long Left, long Right)? Split { get; private set; }
+
+    /// <summary>The tab next to the selected one, or null.</summary>
+    public long? BesideId => Split is not { } pair ? null
+        : tabs.State.SelectedId == pair.Left ? pair.Right
+        : tabs.State.SelectedId == pair.Right ? pair.Left
+        : null;
+
+    public event EventHandler? SplitChanged;
+
+    public void OpenSplit(long left, long right)
+    {
+        if (left == right || !pages.ContainsKey(left) || !pages.ContainsKey(right)) return;
+        Split = (left, right);
+        ShowSelected();
+        SplitChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Both tabs stay, and the selected one gets all the room.</summary>
+    public void CloseSplit()
+    {
+        if (Split is null) return;
+        Split = null;
+        ShowSelected();
+        SplitChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>WPF doesn't know the windows of the engine, so only Windows can tell.</summary>
+    private static bool HasFocus(WebViewPage page) => GetFocus() is var focus && focus != 0 && (focus == page.View.Handle || IsChild(page.View.Handle, focus));
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint GetFocus();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsChild(nint parent, nint window);
+
+    private void SelectSide(bool isRight)
+    {
+        if (Split is { } pair) tabs.Select(isRight ? pair.Right : pair.Left);
+    }
 
     /// <summary>The user chose to open a link in a private window.</summary>
     public event Action<string>? PrivateWindowRequested;
@@ -97,7 +145,7 @@ public sealed class TabHost : IDisposable
         if (minutes == 0) return;
         foreach (var page in pages.Values.ToList())
         {
-            if (page == shown || now - seen.GetValueOrDefault(page, now) < minutes * 60_000L || services.Downloads.HasActive(page)) continue;
+            if (visible.Contains(page) || now - seen.GetValueOrDefault(page, now) < minutes * 60_000L || services.Downloads.HasActive(page)) continue;
             await page.SleepAsync();
         }
     }
@@ -123,8 +171,11 @@ public sealed class TabHost : IDisposable
         {
             if (!pages.ContainsKey(tab.Id)) pages.Add(tab.Id, CreatePage(tab));
         }
+        var isSplitOver = Split is { } pair && (tabs.State.Find(pair.Left) is null || tabs.State.Find(pair.Right) is null);
+        if (isSplitOver) Split = null;
         // Before the old pages go, so there is always something to see
-        Show(tabs.State.SelectedId is { } id ? pages[id] : null);
+        ShowSelected();
+        if (isSplitOver) SplitChanged?.Invoke(this, EventArgs.Empty);
         foreach (var closed in pages.Keys.Where(id => tabs.State.Find(id) is null).ToList())
         {
             pages.Remove(closed, out var page);
@@ -143,6 +194,7 @@ public sealed class TabHost : IDisposable
     private void Remove(WebViewPage page)
     {
         seen.Remove(page);
+        visible.Remove(page);
         services.Downloads.Release(page);
         panel.Children.Remove(page.View);
         page.Dispose();
@@ -163,21 +215,34 @@ public sealed class TabHost : IDisposable
         }
     }
 
-    private void Show(WebViewPage? page)
+    private void ShowSelected()
     {
-        if (page == shown) return;
-        var before = shown;
+        var page = tabs.State.SelectedId is { } id ? pages[id] : null;
+        // A video in full screen needs all the room
+        var beside = page is { WantsFullScreen: false } && BesideId is { } other ? pages[other] : null;
         shown = page;
-        if (page is not null)
+        foreach (var now in new[] { page, beside })
         {
-            page.Wake();
-            page.View.Visibility = Visibility.Visible;
-            Start(page);
+            if (now is null) continue;
+            if (visible.Add(now))
+            {
+                now.Wake();
+                Start(now);
+            }
+            // The app draws the start page, and the engine would cover it
+            now.View.Visibility = beside is not null && now.Url == StartPage.Url ? Visibility.Hidden : Visibility.Visible;
         }
-        if (before is not null)
+        foreach (var before in visible.Where(old => old != page && old != beside).ToList())
         {
+            visible.Remove(before);
             before.View.Visibility = Visibility.Hidden;
             seen[before] = Environment.TickCount64;
+        }
+        if (panel is PagesPanel places)
+        {
+            var isRight = beside is not null && Split!.Value.Right == tabs.State.SelectedId;
+            places.SetSides(beside is null ? null : isRight ? beside.View : page!.View, beside is null ? null : isRight ? page!.View : beside.View, isRight);
+            if (beside is not null) places.InvalidateVisual();
         }
         Current.SwitchTo(page);
     }
@@ -215,6 +280,17 @@ public sealed class TabHost : IDisposable
         {
             tabs.Update(tab.Id, page.Url, page.Title);
             PageChanged?.Invoke(tab.Id, page);
+            if (visible.Contains(page) && Split is not null) ShowSelected();
+        };
+        page.View.GotFocus += (_, _) =>
+        {
+            if (BesideId != tab.Id) return;
+            // Later, because the engine is still speaking about the click. The focus can also be an old one that is on its way
+            // to the other side, after the user opened a tab there.
+            panel.Dispatcher.BeginInvoke(() =>
+            {
+                if (BesideId == tab.Id && HasFocus(page)) tabs.Select(tab.Id);
+            }, System.Windows.Threading.DispatcherPriority.Background);
         };
         return page;
     }
@@ -224,8 +300,18 @@ public sealed class TabHost : IDisposable
 
     private void OpenLink(long tab, LinkChoice link)
     {
-        if (link.InPrivateWindow) PrivateWindowRequested?.Invoke(link.Url);
-        else OpenInBackground(link.Url, tab);
+        switch (link.Target)
+        {
+            case LinkTarget.PrivateWindow:
+                PrivateWindowRequested?.Invoke(link.Url);
+                break;
+            case LinkTarget.Split:
+                OpenSplit(tab, tabs.Add(link.Url, tab, inBackground: true).Id);
+                break;
+            default:
+                OpenInBackground(link.Url, tab);
+                break;
+        }
     }
 
     private async Task<WebViewPage> OpenFromPageAsync(long opener, string url, CoreWebView2WindowFeatures features)

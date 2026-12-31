@@ -185,6 +185,9 @@ public partial class TabStrip : UserControl
         }
 
         Add("Duplicate", () => tabs.Add(tab.Url, parentId: id));
+        var isSelected = id == tabs.State.SelectedId;
+        Add(Model.BesideId is { } beside && (isSelected || id == beside) ? "Close split view" : isSelected ? "Split view" : "Show next to the open tab",
+            () => Model.ToggleSplit(id), isSelected ? "Ctrl+Shift+E" : null);
         Add(Model.IsMuted(id) ? "Unmute tab" : "Mute tab", () => Model.ToggleMuteCommand.Execute(id), id == tabs.State.SelectedId ? "Ctrl+M" : null);
         Add("New group", () => EditGroup(tabs.AddToNewGroup(id, "", Model.NextColor()).Id));
         foreach (var group in tabs.State.Groups.Where(group => group.Id != tab.GroupId))

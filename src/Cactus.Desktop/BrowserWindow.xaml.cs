@@ -59,11 +59,14 @@ public partial class BrowserWindow : Window
         host.PageChanged += (tab, page) => row.UpdatePage(
             tab, page.IsLoading, page.Icon, page.IsMuted ? TabSound.Muted : page.IsPlayingAudio ? TabSound.Playing : TabSound.None);
         row.MuteWanted += host.ToggleMute;
+        row.SplitWanted += ToggleSplit;
         viewModel = new BrowserViewModel(
             host.Current, services.Settings, services.Library, services.Downloads, services.Blocker, new SiteData(host.GetStartedPageAsync),
             services.Suggestions, services.Updates, services.Icons, isPrivate,
             OpenInNewTab, ClearEngineHistoryAsync, ReviewDownloads, SystemBrowser.Open);
         viewModel.PropertyChanged += OnViewModelChanged;
+        host.SplitChanged += (_, _) => UpdateSplit(row);
+        Pages.SidesChanged += () => StartView.Margin = Pages.ActivePlace;
         // First, or the strip would get the data of the window for a moment
         Strip.DataContext = row;
         DataContext = viewModel;
@@ -98,11 +101,13 @@ public partial class BrowserWindow : Window
             PopupTitle.Visibility = Visibility.Visible;
             NewTabItem.Visibility = Visibility.Collapsed;
             VerticalTabsItem.Visibility = Visibility.Collapsed;
+            SplitItem.Visibility = Visibility.Collapsed;
             BookmarksBarItem.Visibility = Visibility.Collapsed;
             // Small windows of a page have no room for it
             BookmarksRow.Visibility = Visibility.Collapsed;
         }
         tabs.Changed += OnTabsChanged;
+        tabs.Changed += (_, _) => UpdateSplit(row);
         host.Current.Switched += (_, _) => FocusContentLater();
         if (!isPopup && !isPrivate && services.ClosedWindow is { } closed)
         {
@@ -221,6 +226,9 @@ public partial class BrowserWindow : Window
                 return true;
             case var _ when isPopup:
                 return false;
+            case (Key.E, ModifierKeys.Control | ModifierKeys.Shift):
+                if (tabs.State.SelectedId is { } split) ToggleSplit(split);
+                return true;
             case (Key.OemComma, ModifierKeys.Control | ModifierKeys.Shift):
                 viewModel.ToggleVerticalTabsCommand.Execute(null);
                 return true;
@@ -411,6 +419,33 @@ public partial class BrowserWindow : Window
         if (IsLoaded && !IsInFullScreen) UseOwnTitleBar();
     }
 
+    private void UpdateSplit(TabsViewModel row)
+    {
+        row.BesideId = host.BesideId;
+        viewModel.IsSplit = host.BesideId is not null;
+    }
+
+    /// <summary>Shows a tab next to the selected one, and a new tab next to the selected one itself. The second time ends it.</summary>
+    private void ToggleSplit(long id)
+    {
+        if (tabs.State.SelectedId is not { } selected) return;
+        viewModel.ClosePanelCommand.Execute(null);
+        if (host.BesideId is { } beside && (id == selected || id == beside)) host.CloseSplit();
+        else if (id != selected) host.OpenSplit(selected, id);
+        else
+        {
+            // In this order, the page stays on the screen all the time
+            var added = tabs.Add(StartPage.Url, selected, inBackground: true);
+            host.OpenSplit(selected, added.Id);
+            tabs.Select(added.Id);
+        }
+    }
+
+    private void OnSplit(object sender, RoutedEventArgs e)
+    {
+        if (tabs.State.SelectedId is { } selected) ToggleSplit(selected);
+    }
+
     private void OnNarrowTabs(object sender, RoutedEventArgs e) => services.Settings.Update(current => current with { NarrowTabs = !current.NarrowTabs });
 
     private void OnSaveFailed(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => ShowNotice("Cactus couldn't save your settings. Check that the disk isn't full."));
@@ -502,6 +537,7 @@ public partial class BrowserWindow : Window
         if (tabs.State.SelectedId is { } selected)
         {
             Add(host.IsMuted(selected) ? "Unmute tab" : "Mute tab", "Ctrl+M", () => host.ToggleMute(selected), "sound audio volume speaker");
+            if (!isPopup) Add(viewModel.SplitText, "Ctrl+Shift+E", () => ToggleSplit(selected), "two pages side by side next to each other");
             if (!isPopup && tabs.State.Tabs.Count > 1) Add("Close other tabs", "", () => tabs.CloseOthers(selected));
             Add("Close tab", "Ctrl+W", () => tabs.Close(selected));
         }
