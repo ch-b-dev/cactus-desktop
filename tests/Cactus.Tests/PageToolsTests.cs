@@ -69,7 +69,7 @@ public sealed class PageToolsTests : IDisposable
         var environment = await BrowserEnvironment.CreateAsync(Path.Combine(folder, "web"));
         using var blocker = new AdBlocker(new FilterStore(Path.Combine(folder, "lists"), new HttpClient()));
         blocker.Apply(new BlockSettings(false, [], [], ""));
-        var window = new Window { Left = -4000, Top = -4000, Width = 700, Height = 500, WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false };
+        var window = new Window { Left = -4000, Top = -4000, Width = 700, Height = 500, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowActivated = false, ShowInTaskbar = false };
         using var page = new WebViewPage(address, "", hasOpener: false, isPrivate: false, blocker, new HttpsFirst(), (_, _) => throw new InvalidOperationException());
         window.Content = page.View;
         window.Show();
@@ -139,6 +139,19 @@ public sealed class PageToolsTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("A page: \"what?\" / more ", "A page what more")]
+    [InlineData("...", "Screenshot")]
+    [InlineData("", "Screenshot")]
+    public void PicturesGetSafeNames(string title, string expected) => Assert.Equal(expected, Cactus.Desktop.PictureFiles.NameOf(title));
+
+    [Fact]
+    public void LongNamesAreCutBetweenLetters()
+    {
+        var name = Cactus.Desktop.PictureFiles.NameOf(new string('a', 79) + "🌵🌵");
+        Assert.Equal(new string('a', 79), name);
+    }
+
     [Fact]
     public async Task APageWithoutAnArticleHasNoReader()
     {
@@ -148,5 +161,55 @@ public sealed class PageToolsTests : IDisposable
             Assert.False(await page.ToggleReaderAsync(Colors));
             Assert.False(page.HasArticle);
         });
+    }
+
+    // Rows of 100 pixels with their number as the blue part of the color, under a bar that stays at the top
+    private static readonly string Rows = "<title>rows</title><style>* { margin: 0 } div { height: 100px }</style><header style='position: fixed; top: 0; height: 20px; width: 100%; background: rgb(255, 0, 0)'></header>"
+        + string.Concat(Enumerable.Range(0, 100).Select(i => $"<div style='background: rgb(0, 200, {i})'></div>"));
+
+    private static (byte Red, byte Green, byte Blue) ColorAt(System.Windows.Media.Imaging.BitmapSource image, double x, double y)
+    {
+        var pixel = new byte[4];
+        image.CopyPixels(new Int32Rect((int)x, (int)y, 1, 1), pixel, 4, 0);
+        return (pixel[2], pixel[1], pixel[0]);
+    }
+
+    [Theory]
+    [InlineData(1, 30_000, 8_000)]
+    [InlineData(1, 30_000, 3_000)]
+    [InlineData(1.5, 30_000, 4_000)]
+    [InlineData(1, 2_500, 1_000)]
+    public async Task AScreenshotHasTheWholePage(double zoom, int maxHeight, int maxPart)
+    {
+        html = Rows;
+        await RunAsync(async page =>
+        {
+            page.Zoom = zoom;
+            await Task.Delay(300);
+            await page.View.ExecuteScriptAsync("scrollTo(0, 4000)");
+            var scale = double.Parse((await AskAsync(page, "devicePixelRatio"))!, System.Globalization.CultureInfo.InvariantCulture);
+            var picture = await Screenshot.TakeAllAsync(page.View.CoreWebView2, maxHeight, maxPart);
+            Assert.NotNull(picture);
+            var height = Math.Min(10_000 * scale, maxHeight);
+            Assert.InRange(picture.Image.PixelHeight, height - 2 * scale, height + 2 * scale);
+            Assert.Equal(height < 10_000 * scale, picture.IsCut);
+            for (var row = 0; row < Math.Floor(height / scale / 100); row++)
+            {
+                Assert.Equal((0, 200, (byte)row), ColorAt(picture.Image, picture.Image.PixelWidth / 2, (row * 100 + 50) * scale));
+                // The bar is only there once
+                if (row > 0) Assert.Equal((0, 200, (byte)row), ColorAt(picture.Image, 10, (row * 100 + 5) * scale));
+            }
+            // The page is where it was
+            Assert.InRange(double.Parse((await AskAsync(page, "scrollY"))!, System.Globalization.CultureInfo.InvariantCulture), 3999, 4001);
+            Assert.Equal(700 * scale / zoom, (await page.TakeVisibleAsync())!.PixelWidth, 2.0);
+        });
+    }
+
+    // A video that does float would open a window on the desktop of whoever runs the tests
+    [Fact]
+    public async Task WithoutAVideoNothingFloats()
+    {
+        html = Rows;
+        await RunAsync(async page => Assert.False(await page.ToggleFloatingVideoAsync()));
     }
 }

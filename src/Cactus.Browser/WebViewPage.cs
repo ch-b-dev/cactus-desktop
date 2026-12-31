@@ -4,6 +4,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Cactus.AdBlock;
 using Cactus.Core;
+using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -699,6 +700,15 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
     /// <summary>Shows only the article, or the whole page again. False when there is no article.</summary>
     public async Task<bool> ToggleReaderAsync(ReaderColors colors) =>
         core is not null && AddressInput.IsWebUrl(core.Source) && await Reader.ToggleAsync(core, colors);
+
+    /// <summary>Moves the video of the page into a small window above all others, or back. False when there is none.</summary>
+    public async Task<bool> ToggleFloatingVideoAsync() => core is not null && await FloatingVideo.ToggleAsync(core);
+
+    /// <summary>A picture of what the user sees now, or null.</summary>
+    public async Task<BitmapSource?> TakeVisibleAsync() => core is null ? null : await Screenshot.TakeVisibleAsync(core);
+
+    /// <summary>A picture of the whole page, or null.</summary>
+    public async Task<PagePicture?> TakeAllAsync() => core is null ? null : await Screenshot.TakeAllAsync(core);
 
     /// <param name="wait">For pages that load their content after they changed the address.</param>
     private async void LookForArticle(TimeSpan wait)

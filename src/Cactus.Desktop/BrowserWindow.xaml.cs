@@ -66,7 +66,9 @@ public partial class BrowserWindow : Window
             OpenInNewTab, ClearEngineHistoryAsync, ReviewDownloads, SystemBrowser.Open);
         viewModel.PropertyChanged += OnViewModelChanged;
         host.SplitChanged += (_, _) => UpdateSplit(row);
-        Pages.SidesChanged += () => StartView.Margin = Pages.ActivePlace;
+        Pages.SidesChanged += () => StartView.Margin = Snip.Margin = Pages.ActivePlace;
+        Snip.Done += OnSnipDone;
+        host.Current.Switched += (_, _) => EndSnip();
         // First, or the strip would get the data of the window for a moment
         Strip.DataContext = row;
         DataContext = viewModel;
@@ -204,6 +206,12 @@ public partial class BrowserWindow : Window
                 break;
             case (Key.K, ModifierKeys.Control):
                 FindAnything();
+                break;
+            case (Key.S, ModifierKeys.Control | ModifierKeys.Shift):
+                StartSnip();
+                break;
+            case (Key.F8, ModifierKeys.None):
+                ToggleFloatingVideo();
                 break;
             case (Key.F9, ModifierKeys.None):
                 ToggleReader();
@@ -549,6 +557,9 @@ public partial class BrowserWindow : Window
             Add(viewModel.IsBookmarked ? "Edit bookmark" : "Bookmark this page", "Ctrl+D", () => Dispatcher.BeginInvoke(EditBookmark, DispatcherPriority.Background), "add save favorite");
             AddFor("Add to start page", "", viewModel.AddShortcutCommand, words: "shortcut");
             if (viewModel.HasArticle) Add("Reader", "F9", ToggleReader, "article read text only simple view");
+            Add("Floating video", "F8", ToggleFloatingVideo, "picture in picture pip small window on top");
+            Add("Screenshot of a part", "Ctrl+Shift+S", StartSnip, "picture capture snip save image");
+            Add("Screenshot of the whole page", "", SaveWholePage, "picture capture full save image");
             Add("Send to phone", "", () => Dispatcher.BeginInvoke(SendToPhone, DispatcherPriority.Background), "qr code share scan mobile");
         }
         AddFor("Back", "Alt+Left", viewModel.BackCommand);
@@ -566,6 +577,67 @@ public partial class BrowserWindow : Window
         if (!isPrivate && !isPopup) AddFor(viewModel.BookmarksBarText, "Ctrl+Shift+B", viewModel.ToggleBookmarksBarCommand);
         Add(viewModel.IsDark ? "Use the light theme" : "Use the dark theme", "", () => services.Settings.Update(current => current with { DarkTheme = !current.DarkTheme }), "night day color mode");
         return items;
+    }
+
+    private void OnFloatingVideo(object sender, RoutedEventArgs e) => ToggleFloatingVideo();
+
+    private async void ToggleFloatingVideo()
+    {
+        if (!viewModel.CanBookmark || host.Shown is not { } page) return;
+        if (!await page.ToggleFloatingVideoAsync()) viewModel.ShowNotice("Cactus found no video on this page that it can move into a small window.");
+    }
+
+    private void OnSnip(object sender, RoutedEventArgs e) => StartSnip();
+
+    private void OnWholePagePicture(object sender, RoutedEventArgs e) => SaveWholePage();
+
+    /// <summary>Puts a picture in the place of the page, because nothing can be drawn over the page itself.</summary>
+    private async void StartSnip()
+    {
+        if (!viewModel.CanBookmark || viewModel.IsSnipping || host.Shown is not { } page) return;
+        var image = await page.TakeVisibleAsync();
+        if (page != host.Shown || !viewModel.CanBookmark) return;
+        if (image is null)
+        {
+            viewModel.ShowNotice("Cactus couldn't take a picture of this page.");
+            return;
+        }
+        ClosePopups();
+        Snip.Image = image;
+        viewModel.IsSnipping = true;
+        PageKeyboard.Take(this);
+        Snip.UpdateLayout();
+        Snip.Focus();
+    }
+
+    private void OnSnipDone(System.Windows.Media.Imaging.BitmapSource? part)
+    {
+        EndSnip();
+        FocusContentLater();
+        if (part is not null) SavePicture(part, "Saved the screenshot.");
+    }
+
+    private void EndSnip()
+    {
+        viewModel.IsSnipping = false;
+        Snip.Image = null;
+    }
+
+    private async void SaveWholePage()
+    {
+        if (!viewModel.CanBookmark || host.Shown is not { } page) return;
+        if (await page.TakeAllAsync() is { } picture)
+            SavePicture(picture.Image, picture.IsCut ? "Saved the screenshot. The page is very long, so its end is missing." : "Saved the screenshot of the whole page.");
+        else
+            viewModel.ShowNotice("Cactus couldn't take a picture of this page.");
+    }
+
+    private async void SavePicture(System.Windows.Media.Imaging.BitmapSource image, string text)
+    {
+        if (await PictureFiles.SaveAsync(image, host.Current.Title, DateTime.Now) is { } path)
+            viewModel.ShowNotice(text, "Show in folder", () => FileActions.ShowInFolder(path));
+        else
+            viewModel.ShowNotice("Cactus couldn't save the screenshot.");
     }
 
     private void OnReader(object sender, RoutedEventArgs e) => ToggleReader();

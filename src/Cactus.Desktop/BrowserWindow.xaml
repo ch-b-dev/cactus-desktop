@@ -146,6 +146,9 @@
                         <MenuItem x:Name="SplitItem" Header="{Binding SplitText}" InputGestureText="Ctrl+Shift+E" Click="OnSplit" />
                         <MenuItem x:Name="VerticalTabsItem" Header="{Binding VerticalTabsText}" InputGestureText="Ctrl+Shift+," Command="{Binding ToggleVerticalTabsCommand}" />
                         <Separator />
+                        <MenuItem Header="Floating video" InputGestureText="F8" Click="OnFloatingVideo" IsEnabled="{Binding CanBookmark}" />
+                        <MenuItem Header="Screenshot of a part" InputGestureText="Ctrl+Shift+S" Click="OnSnip" IsEnabled="{Binding CanBookmark}" />
+                        <MenuItem Header="Screenshot of the whole page" Click="OnWholePagePicture" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Send to phone" Click="OnSendToPhone" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Forward" InputGestureText="Alt+Right" Command="{Binding ForwardCommand}"
@@ -374,6 +377,7 @@
                     </Style>
                 </views:PagesPanel.Style>
             </views:PagesPanel>
+            <views:SnipView x:Name="Snip" AutomationProperties.Name="Mark a part of the page" Visibility="{Binding IsSnipping, Converter={StaticResource VisibleIf}}" />
             <views:StartPageView x:Name="StartView" Visibility="{Binding IsStartPageShown, Converter={StaticResource VisibleIf}}" />
             <views:SettingsView x:Name="SettingsPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Settings}}" />
             <views:BookmarksView x:Name="BookmarksPanel" Visibility="{Binding DataContext.Panel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleFor}, ConverterParameter={x:Static models:AppPanel.Bookmarks}}" />

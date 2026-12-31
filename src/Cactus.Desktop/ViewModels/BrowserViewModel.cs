@@ -153,7 +153,12 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public bool IsWebPageShown => !IsStartPage && !IsPanelOpen;
 
     /// <summary>The page next to the start page has to stay on the screen.</summary>
-    public bool ArePagesShown => !IsPanelOpen && (!IsStartPage || IsSplit);
+    public bool ArePagesShown => !IsPanelOpen && (!IsStartPage || IsSplit) && !IsSnipping;
+
+    /// <summary>A picture of the page is in its place, and the user marks a part of it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ArePagesShown))]
+    public partial bool IsSnipping { get; set; }
 
     /// <summary>What the site asks for, or null.</summary>
     [ObservableProperty]
@@ -246,6 +251,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     }
 
     public void ShowNotice(string text) => Notice = new Notice(text);
+
+    public void ShowNotice(string text, string actionLabel, Action action) => Notice = new Notice(text, actionLabel, action);
 
     [RelayCommand]
     private void Go() => OpenTyped(Address, AddressSuggestions);

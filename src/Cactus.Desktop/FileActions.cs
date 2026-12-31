@@ -13,6 +13,11 @@ public static class FileActions
         download.IsProgram ? ShowInFolder(download) : Start(new ProcessStartInfo(download.Path) { UseShellExecute = true }, download);
 
     // A file name can't contain a quote on Windows
+    public static void ShowInFolder(string path)
+    {
+        if (File.Exists(path)) Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+    }
+
     public static bool ShowInFolder(Download download) =>
         Start(new ProcessStartInfo("explorer.exe", $"/select,\"{download.Path}\""), download);
 
