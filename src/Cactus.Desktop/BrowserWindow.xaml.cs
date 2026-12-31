@@ -408,6 +408,7 @@ public partial class BrowserWindow : Window
         Editor.DataContext = editor;
         EditorPopup.PlacementTarget = target;
         EditorPopup.IsOpen = true;
+        PageKeyboard.Take(this);
         Editor.FocusName();
     }
 

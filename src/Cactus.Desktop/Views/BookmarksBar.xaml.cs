@@ -73,15 +73,15 @@ public partial class BookmarksBar : UserControl
     {
         // The offset is the room for the shadow
         var menu = new ContextMenu { PlacementTarget = place, Placement = PlacementMode.Bottom, HorizontalOffset = -12 };
-        Fill(menu, rows);
+        Fill(menu, rows, menu);
         menu.IsOpen = true;
     }
 
-    private void Fill(ItemsControl menu, IReadOnlyList<BookmarkRow> rows)
+    private void Fill(ItemsControl menu, IReadOnlyList<BookmarkRow> rows, ContextMenu outermost)
     {
         menu.Items.Clear();
         if (rows.Count == 0) menu.Items.Add(new MenuItem { Header = "This folder is empty", IsEnabled = false });
-        foreach (var row in rows.Take(MaxInMenu)) menu.Items.Add(ToItem(row));
+        foreach (var row in rows.Take(MaxInMenu)) menu.Items.Add(ToItem(row, outermost));
         if (rows.Count <= MaxInMenu) return;
         var all = new MenuItem { Header = "Show all bookmarks" };
         all.Click += (_, _) => AllWanted?.Invoke();
@@ -89,7 +89,17 @@ public partial class BookmarksBar : UserControl
         menu.Items.Add(all);
     }
 
-    private MenuItem ToItem(BookmarkRow row)
+    private static MenuItem? ItemAt(object source)
+    {
+        for (var part = source as DependencyObject; part is not null; part = System.Windows.Media.VisualTreeHelper.GetParent(part))
+        {
+            if (part is MenuItem item) return item;
+        }
+        return null;
+    }
+
+    /// <param name="menu">The outermost menu.</param>
+    private MenuItem ToItem(BookmarkRow row, ContextMenu menu)
     {
         var name = new TextBlock { Text = row.Name, MaxWidth = 300, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         var header = new StackPanel
@@ -99,6 +109,15 @@ public partial class BookmarksBar : UserControl
         };
         var item = new MenuItem { Header = header, ToolTip = row.Tip };
         AutomationProperties.SetName(item, row.Name);
+        item.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            // The folders around this one see the click first
+            if (ItemAt(e.OriginalSource) != item) return;
+            e.Handled = true;
+            menu.IsOpen = false;
+            // Later, when the menu of the folder is gone
+            Dispatcher.BeginInvoke(() => ShowRowMenu(row, menu.PlacementTarget), DispatcherPriority.Background);
+        };
         if (row.Folder is { } folder)
         {
             // Filled when it opens. Until then, something has to be in it, or it wouldn't be a menu.
@@ -106,7 +125,7 @@ public partial class BookmarksBar : UserControl
             item.SubmenuOpened += (_, e) =>
             {
                 // It also comes from the folders inside
-                if (e.OriginalSource == item) Fill(item, Model.RowsIn(folder.Id));
+                if (e.OriginalSource == item) Fill(item, Model.RowsIn(folder.Id), menu);
             };
             return item;
         }
@@ -125,8 +144,18 @@ public partial class BookmarksBar : UserControl
     private void OnRowMenu(object sender, ContextMenuEventArgs e)
     {
         var place = (Button)sender;
-        var row = Rows.Of<BookmarkRow>(sender);
-        var menu = place.ContextMenu!;
+        FillRowMenu(place.ContextMenu!, Rows.Of<BookmarkRow>(sender), place);
+    }
+
+    private void ShowRowMenu(BookmarkRow row, UIElement place)
+    {
+        var menu = new ContextMenu { PlacementTarget = place, Placement = PlacementMode.MousePoint };
+        FillRowMenu(menu, row, place);
+        menu.IsOpen = true;
+    }
+
+    private void FillRowMenu(ContextMenu menu, BookmarkRow row, UIElement place)
+    {
         menu.Items.Clear();
         if (!row.IsFolder)
         {

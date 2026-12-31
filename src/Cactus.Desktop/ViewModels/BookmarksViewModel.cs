@@ -14,6 +14,9 @@ public sealed record BookmarkRow(BookmarkFolder? Folder, Bookmark? Bookmark, int
     public string Name => Folder?.Name ?? Bookmark!.Name;
     public string Details => Folder is null ? AddressInput.ToDisplay(Bookmark!.Url) : Count == 1 ? "1 bookmark" : $"{Count} bookmarks";
 
+    /// <summary>A bookmark without a name is only its logo on the bookmarks bar.</summary>
+    public bool HasBarName => Folder is not null || !string.IsNullOrWhiteSpace(Bookmark!.Title);
+
     /// <summary>The whole name, and where a bookmark leads.</summary>
     public string Tip => Folder is null && Details != Name ? $"{Name}\n{Details}" : Name;
 
@@ -109,20 +112,21 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     public BookmarkEditorViewModel AddFolder(long? parent)
     {
         library.SetBookmarks(library.Bookmarks.AddFolder("New folder", parent, out var added));
-        return new BookmarkEditorViewModel(library, added, Remove);
+        return new BookmarkEditorViewModel(library, added, Remove, notify);
     }
 
     public BookmarkEditorViewModel Edit(BookmarkRow row) => row.Folder is { } edited
-        ? new BookmarkEditorViewModel(library, edited, Remove)
-        : new BookmarkEditorViewModel(library, row.Bookmark!, isNew: false, Remove);
+        ? new BookmarkEditorViewModel(library, edited, Remove, notify)
+        : new BookmarkEditorViewModel(library, row.Bookmark!, isNew: false, Remove, notify);
 
     /// <summary>Bookmarks the page if it isn't yet, and lets the user change the bookmark.</summary>
     public BookmarkEditorViewModel EditPage(string url, string title)
     {
         var known = library.Bookmarks.Find(url);
-        var bookmark = known ?? new Bookmark(url, title, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        // Only the user decides that a bookmark has no name
+        var bookmark = known ?? new Bookmark(url, string.IsNullOrWhiteSpace(title) ? AddressInput.ToDisplay(url) : title, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         if (known is null) library.SetBookmarks(library.Bookmarks.Put(bookmark));
-        return new BookmarkEditorViewModel(library, bookmark, isNew: known is null, Remove);
+        return new BookmarkEditorViewModel(library, bookmark, isNew: known is null, Remove, notify);
     }
 
     public void Remove(BookmarkRow row)
@@ -195,38 +199,45 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
 /// <param name="Depth">How far the name is moved to the right in a list.</param>
 public sealed record FolderChoice(long? Id, string Name, int Depth);
 
-/// <summary>Changes the name and place of a bookmark, or the name of a folder.</summary>
+/// <summary>Changes the name, address and place of a bookmark, or the name of a folder.</summary>
 public sealed partial class BookmarkEditorViewModel : ObservableObject
 {
     private readonly LibraryService library;
     private readonly Action<BookmarkRow> remove;
+    private readonly Action<Notice> notify;
     private readonly BookmarkRow edited;
 
-    public BookmarkEditorViewModel(LibraryService library, Bookmark bookmark, bool isNew, Action<BookmarkRow> remove)
-        : this(library, new BookmarkRow(null, bookmark, 0), isNew ? "Bookmark added" : "Edit bookmark", remove)
+    public BookmarkEditorViewModel(LibraryService library, Bookmark bookmark, bool isNew, Action<BookmarkRow> remove, Action<Notice> notify)
+        : this(library, new BookmarkRow(null, bookmark, 0), isNew ? "Bookmark added" : "Edit bookmark", remove, notify)
     {
         Folders = [new FolderChoice(null, "Bookmarks", 0), .. library.Bookmarks.Tree().Select(entry => new FolderChoice(entry.Folder.Id, entry.Folder.Name, entry.Depth + 1))];
         Folder = Folders.FirstOrDefault(choice => choice.Id == bookmark.FolderId) ?? Folders[0];
     }
 
-    public BookmarkEditorViewModel(LibraryService library, BookmarkFolder folder, Action<BookmarkRow> remove)
-        : this(library, new BookmarkRow(folder, null, 0), "Edit folder", remove)
+    public BookmarkEditorViewModel(LibraryService library, BookmarkFolder folder, Action<BookmarkRow> remove, Action<Notice> notify)
+        : this(library, new BookmarkRow(folder, null, 0), "Edit folder", remove, notify)
     {
     }
 
-    private BookmarkEditorViewModel(LibraryService library, BookmarkRow edited, string heading, Action<BookmarkRow> remove)
+    private BookmarkEditorViewModel(LibraryService library, BookmarkRow edited, string heading, Action<BookmarkRow> remove, Action<Notice> notify)
     {
         this.library = library;
         this.edited = edited;
         this.remove = remove;
+        this.notify = notify;
         Heading = heading;
-        Name = edited.Name;
+        Name = edited.Bookmark?.Title ?? edited.Name;
+        Address = edited.Bookmark?.Url ?? "";
     }
 
     public string Heading { get; }
 
     [ObservableProperty]
     public partial string Name { get; set; }
+
+    /// <summary>Where the bookmark leads. Empty for a folder.</summary>
+    [ObservableProperty]
+    public partial string Address { get; set; }
 
     /// <summary>The places for a bookmark. Empty for a folder, which stays where it is.</summary>
     public IReadOnlyList<FolderChoice> Folders { get; } = [];
@@ -235,6 +246,8 @@ public sealed partial class BookmarkEditorViewModel : ObservableObject
     public partial FolderChoice? Folder { get; set; }
 
     public bool HasPlace => !edited.IsFolder;
+
+    public string NameHint => edited.IsFolder ? "Name" : "No name: only the icon on the bar";
 
     /// <summary>Does nothing if the bookmark or folder is gone in the meantime.</summary>
     public void Apply()
@@ -247,11 +260,25 @@ public sealed partial class BookmarkEditorViewModel : ObservableObject
         }
         else if (state.Find(edited.Bookmark!.Url) is { } bookmark)
         {
-            // An untouched name stays as it was, also when it only stands for an empty title
-            var after = bookmark with { Title = name == edited.Name ? bookmark.Title : name, FolderId = Folder?.Id };
-            if (after != bookmark) library.SetBookmarks(state.Put(after));
+            var after = bookmark with { Title = name, FolderId = Folder?.Id, Url = NewUrl(state, bookmark.Url) };
+            if (after != bookmark) library.SetBookmarks((after.Url == bookmark.Url ? state : state.Remove(bookmark.Url)).Put(after));
         }
     }
 
     public void Remove() => remove(edited);
+
+    /// <summary>The typed address, or the old one if the new one can't be used.</summary>
+    private string NewUrl(BookmarkState state, string old)
+    {
+        if (Address.Trim() == old) return old;
+        if (AddressInput.ToAddress(Address) is not { } url || !Uri.TryCreate(url, UriKind.Absolute, out _))
+        {
+            notify(new Notice("The bookmark keeps its old address, because the new one isn't a web address."));
+            return old;
+        }
+        // An address has only one bookmark, and the other one must not get lost
+        if (url == old || state.Find(url) is null) return url;
+        notify(new Notice("The bookmark keeps its old address, because the new one has a bookmark already."));
+        return old;
+    }
 }

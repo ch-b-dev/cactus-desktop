@@ -6,7 +6,7 @@ A lightweight, privacy-focused browser for Windows, made with C#, WPF and Micros
 
 For Windows 10 (1809 or later) and 11, 64-bit. The installer isn't signed, so SmartScreen warns about it: choose **More info** and **Run anyway** if you trust this source.
 
-**State: all 7 phases are built, version 0.7.4.** A start page with your own shortcuts and three wallpapers. Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders and a bookmarks bar, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
+**State: all 7 phases are built, version 0.7.6.** A start page with your own shortcuts and three wallpapers. Tabs, colored tab groups and several windows that come back after a restart or a crash, bookmarks with folders and a bookmarks bar, history, a list of downloads, private windows, themes, settings, blocking of ads, trackers and pop-ups, encrypted connections first, and permissions for sites. Tabs that nobody uses go to sleep, and there is an installer.
 
 ## Build
 

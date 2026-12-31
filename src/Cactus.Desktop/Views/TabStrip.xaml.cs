@@ -181,6 +181,7 @@ public partial class TabStrip : UserControl
         fillingEditor = false;
         GroupEditor.PlacementTarget = List.ItemContainerGenerator.ContainerFromItem(title) as UIElement ?? List;
         GroupEditor.IsOpen = true;
+        PageKeyboard.Take(this);
         GroupName.Focus();
         GroupName.SelectAll();
     }, DispatcherPriority.Loaded);

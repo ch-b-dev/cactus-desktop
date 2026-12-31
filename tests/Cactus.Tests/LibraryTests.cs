@@ -102,6 +102,53 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task ABookmarkWithoutANameIsOnlyItsIcon()
+    {
+        var library = await LibraryService.LoadAsync(null);
+        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, _ => { }, new SiteIcons());
+        // A page without a title still gets a name
+        var editor = bookmarks.EditPage("https://a.example/", "");
+        Assert.Equal("a.example", editor.Name);
+        Assert.True(bookmarks.BarRows[0].HasBarName);
+        editor.Name = " ";
+        editor.Apply();
+        Assert.False(bookmarks.BarRows[0].HasBarName);
+        // Lists, menus and screen readers still say what it is
+        Assert.Equal("a.example", bookmarks.BarRows[0].Name);
+        // Looking at it doesn't give it a name
+        editor = bookmarks.Edit(bookmarks.Rows[0]);
+        Assert.Equal("", editor.Name);
+        editor.Apply();
+        Assert.False(bookmarks.BarRows[0].HasBarName);
+    }
+
+    [Fact]
+    public async Task TheEditorChangesTheAddress()
+    {
+        var library = await LibraryService.LoadAsync(null);
+        library.SetBookmarks(BookmarkState.Empty.Put(new Bookmark("https://a.example/", "A", 1)).Put(new Bookmark("https://b.example/", "B", 2)));
+        var notices = new List<Notice>();
+        using var bookmarks = new BookmarksViewModel(library, (_, _) => { }, notices.Add, new SiteIcons());
+        void Change(string url, string address)
+        {
+            var editor = bookmarks.Edit(bookmarks.Rows.Single(row => row.Bookmark!.Url == url));
+            editor.Address = address;
+            editor.Apply();
+        }
+
+        Change("https://a.example/", " c.example/page ");
+        Assert.Equal(new Bookmark("https://c.example/page", "A", 1), library.Bookmarks.Find("https://c.example/page"));
+        Assert.Null(library.Bookmarks.Find("https://a.example/"));
+        Assert.Empty(notices);
+        // Neither nonsense nor the address of another bookmark loses anything
+        Change("https://c.example/page", "javascript:alert(1)");
+        Change("https://c.example/page", "https://b.example/");
+        Assert.Equal(2, notices.Count);
+        Assert.Equal(["A", "B"], library.Bookmarks.Bookmarks.Values.Select(item => item.Title).Order());
+        Assert.NotNull(library.Bookmarks.Find("https://c.example/page"));
+    }
+
+    [Fact]
     public async Task TheBarShowsTheTopAndKeepsItsPlaces()
     {
         var library = await LibraryService.LoadAsync(null);

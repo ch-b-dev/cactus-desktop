@@ -4,9 +4,11 @@
              Width="300">
     <StackPanel>
         <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="12,4,12,10" />
-        <TextBox x:Name="NameBox" Style="{StaticResource CardBox}" Tag="Name" Padding="14,0" AutomationProperties.Name="Name"
+        <TextBox x:Name="NameBox" Style="{StaticResource CardBox}" Tag="{Binding NameHint}" Padding="14,0" AutomationProperties.Name="Name"
                  Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
         <StackPanel Visibility="{Binding HasPlace, Converter={StaticResource VisibleIf}}">
+            <TextBox Style="{StaticResource CardBox}" Tag="Address" Padding="14,0" Margin="0,8,0,0" AutomationProperties.Name="Address of the bookmark"
+                     Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Text="Folder" Foreground="{DynamicResource QuietText}" FontSize="12" Margin="12,12,12,4" />
             <ListBox ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder}" MaxHeight="190" Background="Transparent" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Folder">

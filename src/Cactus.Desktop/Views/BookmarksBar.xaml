@@ -28,8 +28,9 @@
                                 <ContextMenu />
                             </Button.ContextMenu>
                             <DockPanel>
-                                <views:BookmarkIcon Margin="0,0,8,0" />
-                                <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <views:BookmarkIcon />
+                                <TextBlock Text="{Binding Name}" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding HasBarName, Converter={StaticResource VisibleIf}}" />
                             </DockPanel>
                         </Button>
                     </DataTemplate>
