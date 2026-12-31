@@ -37,13 +37,14 @@ public sealed class TabHost : IDisposable
     /// <param name="panel">The place for the pages, one on top of the other.</param>
     /// <param name="openPopup">Opens a small window of its own.</param>
     /// <param name="isPopup">This is such a window, so its only page was opened by another one.</param>
-    public TabHost(Panel panel, BrowserServices services, TabList tabs, OpenWindow openPopup, bool isPopup, bool isPrivate)
+    /// <param name="isApp">Also a window without tabs, but the user opened it.</param>
+    public TabHost(Panel panel, BrowserServices services, TabList tabs, OpenWindow openPopup, bool isPopup, bool isPrivate, bool isApp = false)
     {
         this.panel = panel;
         this.services = services;
         this.tabs = tabs;
         this.openPopup = openPopup;
-        this.isPopup = isPopup;
+        this.isPopup = isPopup || isApp;
         this.isPrivate = isPrivate;
         services.Downloads.Changed += OnDownloadsChanged;
         opensFromPage = isPopup;
@@ -324,7 +325,7 @@ public sealed class TabHost : IDisposable
         }
     }
 
-    private async Task<WebViewPage> OpenFromPageAsync(long opener, string url, CoreWebView2WindowFeatures features)
+    public async Task<WebViewPage> OpenFromPageAsync(long? opener, string url, CoreWebView2WindowFeatures features)
     {
         // Only pop-ups such as sign-in windows ask for a size
         if (features.HasSize || isPopup) return await openPopup(url, features);

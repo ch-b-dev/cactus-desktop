@@ -51,7 +51,7 @@ public partial class App : Application
         if (!instance.IsFirst)
         {
             // The first process can be stuck or about to close
-            if (!await instance.AskFirstAsync(options.Link))
+            if (!await instance.AskFirstAsync(options.Request))
                 MessageBox.Show("Cactus is already running but doesn't answer. Close it and try again.", "Cactus", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown();
             return;
@@ -84,19 +84,34 @@ public partial class App : Application
         icons.Follow(settings, library);
 
         services = new BrowserServices(environment, settings, session, library, new DownloadService(library), blocker, https, new IdSource(HighestId(saved)),
-            new SearchSuggestions(), AppUpdate.Create(folders, MakeClient(), InstallUpdate), icons);
+            new SearchSuggestions(), AppUpdate.Create(folders, MakeClient(), InstallUpdate), icons) { Folders = folders };
         SessionEnding += (_, _) => services.IsEnding = true;
         if (!settings.Current.RestoreTabs)
         {
             foreach (var window in saved) session.Save(window.Id, null);
             saved = [];
         }
-        foreach (var window in saved) new BrowserWindow(services, window).Show();
-        if (saved.IsEmpty) new BrowserWindow(services, url: options.Link).Show();
+        if (options.App is { } app)
+        {
+            // The user only wants this site, but the tabs of last time must not get lost
+            services.Waiting.AddRange(saved);
+            BrowserWindow.OpenApp(services, app);
+        }
+        else foreach (var window in saved) new BrowserWindow(services, window).Show();
+        if (options.App is not null)
+        {
+            // Its window is open
+        }
+        else if (saved.IsEmpty) new BrowserWindow(services, url: options.Link).Show();
         else if (options.Link is { } link) OpenLink(link);
         if (!library.IsAvailable)
             ((BrowserWindow)MainWindow).ShowNotice("Cactus can't read its saved data. Tabs, bookmarks and history from now on won't be kept.");
-        _ = instance.ListenAsync(text => OpenLink(StartOptions.ToLink(text)));
+        _ = instance.ListenAsync(text =>
+        {
+            var request = StartOptions.ParseRequest(text);
+            if (request.App is { } site) BrowserWindow.OpenApp(services, site);
+            else OpenLink(request.Link);
+        });
         _ = services.Updates.KeepUpToDateAsync(() => settings.Current.CheckForUpdates);
     }
 
@@ -119,8 +134,13 @@ public partial class App : Application
     {
         if (services is null) return;
         // Never in a private window, because the link would mix with what the user does there
-        var window = link is null ? null : Windows.OfType<BrowserWindow>().Where(window => window.TakesLinks).MaxBy(window => window.LastUsed);
-        if (window is null)
+        var restored = BrowserWindow.OpenWaiting(services);
+        var window = link is null ? restored : BrowserWindow.FindNormal();
+        if (window is not null && link is null)
+        {
+            // The windows from last time are back, which is what the user expects from a start
+        }
+        else if (window is null)
         {
             window = new BrowserWindow(services, url: link);
             window.Show();

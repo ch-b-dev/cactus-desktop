@@ -21,5 +21,8 @@ public sealed record AppFolders(string Root)
     /// <summary>The logos of shortcuts and bookmarks.</summary>
     public string Icons => Path.Combine(Root, "Icons");
 
+    /// <summary>The logos of sites that are on the desktop.</summary>
+    public string Apps => Path.Combine(Root, "Apps");
+
     public string Settings => Path.Combine(Root, "settings.json");
 }

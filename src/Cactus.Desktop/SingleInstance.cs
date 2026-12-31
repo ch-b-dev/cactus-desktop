@@ -29,7 +29,7 @@ public sealed class SingleInstance : IDisposable
 
     public bool IsFirst { get; }
 
-    /// <summary>Asks the first process for a new window, or for a tab with a link. False if it doesn't answer.</summary>
+    /// <summary>Tells the first process what the user wants, or an empty text for a new window. False if it doesn't answer.</summary>
     public async Task<bool> AskFirstAsync(string? link)
     {
         // Windows only lets the active program bring a window of another one to the front

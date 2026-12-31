@@ -150,6 +150,7 @@
                         <MenuItem Header="Screenshot of a part" InputGestureText="Ctrl+Shift+S" Click="OnSnip" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Screenshot of the whole page" Click="OnWholePagePicture" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Send to phone" Click="OnSendToPhone" IsEnabled="{Binding CanBookmark}" />
+                        <MenuItem x:Name="AppItem" Header="Put on the desktop as an app" Click="OnMakeApp" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Forward" InputGestureText="Alt+Right" Command="{Binding ForwardCommand}"
                                   Visibility="{Binding IsCompact, Converter={StaticResource VisibleIf}}" />

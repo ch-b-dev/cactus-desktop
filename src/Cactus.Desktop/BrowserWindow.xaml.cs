@@ -32,6 +32,7 @@ public partial class BrowserWindow : Window
     private readonly BrowserServices services;
     private readonly long id;
     private readonly bool isPopup;
+    private readonly string? appUrl;
     private readonly MouseWatcher mouse;
     private readonly bool isPrivate;
     private readonly TabList tabs;
@@ -45,18 +46,20 @@ public partial class BrowserWindow : Window
     /// <param name="popupUrl">A page opened this window for this address. It has no tabs and isn't saved.</param>
     /// <param name="isPrivate">Nothing in this window is saved, and it shares no cookies with normal windows.</param>
     /// <param name="url">What the first tab shows, instead of the start page.</param>
-    public BrowserWindow(BrowserServices services, SavedWindow? saved = null, string? popupUrl = null, bool isPrivate = false, string? url = null)
+    /// <param name="appUrl">The window is for this site, as if it was a program. It has no tabs and isn't saved.</param>
+    public BrowserWindow(BrowserServices services, SavedWindow? saved = null, string? popupUrl = null, bool isPrivate = false, string? url = null, string? appUrl = null)
     {
         InitializeComponent();
         this.services = services;
         this.isPrivate = isPrivate;
-        isPopup = popupUrl is not null;
+        this.appUrl = appUrl;
+        isPopup = popupUrl is not null || appUrl is not null;
         id = saved?.Id ?? services.Ids.Next();
         tabs = new TabList(services.Ids, saved?.Tabs);
-        if (tabs.State.Tabs.Count == 0) tabs.Add(popupUrl ?? url ?? StartPage.Url);
+        if (tabs.State.Tabs.Count == 0) tabs.Add(popupUrl ?? appUrl ?? url ?? StartPage.Url);
 
         var row = new TabsViewModel(tabs);
-        host = new TabHost(Pages, services, tabs, OpenPopupAsync, isPopup, isPrivate);
+        host = new TabHost(Pages, services, tabs, OpenPopupAsync, popupUrl is not null, isPrivate, appUrl is not null);
         host.PrivateWindowRequested += link => new BrowserWindow(services, isPrivate: true, url: link).Show();
         host.PageChanged += (tab, page) => row.UpdatePage(
             tab, page.IsLoading, page.Icon, page.IsMuted ? TabSound.Muted : page.IsPlayingAudio ? TabSound.Playing : TabSound.None);
@@ -96,6 +99,7 @@ public partial class BrowserWindow : Window
         {
             PrivateBadge.Visibility = Visibility.Visible;
             HistoryItem.Visibility = Visibility.Collapsed;
+            AppItem.Visibility = Visibility.Collapsed;
             BookmarksBarItem.Visibility = Visibility.Collapsed;
         }
         UpdatePrivateColors();
@@ -106,9 +110,16 @@ public partial class BrowserWindow : Window
             NewTabItem.Visibility = Visibility.Collapsed;
             VerticalTabsItem.Visibility = Visibility.Collapsed;
             SplitItem.Visibility = Visibility.Collapsed;
+            AppItem.Visibility = Visibility.Collapsed;
             BookmarksBarItem.Visibility = Visibility.Collapsed;
             // Small windows of a page have no room for it
             BookmarksRow.Visibility = Visibility.Collapsed;
+        }
+        if (appUrl is not null)
+        {
+            host.Current.Changed += (_, _) => UpdateAppBar();
+            UpdateAppBar();
+            ShowAppIcon(appUrl);
         }
         tabs.Changed += OnTabsChanged;
         tabs.Changed += (_, _) => UpdateSplit(row);
@@ -185,6 +196,7 @@ public partial class BrowserWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        if (appUrl is not null) DesktopApps.Mark(new WindowInteropHelper(this).Handle, DesktopApps.IdOf(appUrl, services.Folders));
         UpdateWindowTheme();
     }
 
@@ -295,6 +307,8 @@ public partial class BrowserWindow : Window
         }
         else if (others.Any(window => !window.isPrivate)) services.Session.Save(id, null);
         else if (others.Count > 0) services.ClosedWindow = id;
+        else if (services.Settings.Current.RestoreTabs && tabs.State.Tabs.Count > 0
+            && Application.Current.Windows.OfType<BrowserWindow>().Any(window => window.appUrl is not null)) services.Waiting.Add(new SavedWindow(id, tabs.State));
         tabs.Changed -= OnTabsChanged;
         var state = IsInFullScreen ? stateBeforeFullScreen : WindowState;
         var bounds = RestoreBounds;
@@ -333,8 +347,91 @@ public partial class BrowserWindow : Window
         else host.OpenInBackground(url);
     }
 
+    /// <summary>The normal window that the user had last, or null.</summary>
+    public static BrowserWindow? FindNormal() =>
+        Application.Current.Windows.OfType<BrowserWindow>().Where(window => window.TakesLinks).MaxBy(window => window.LastUsed);
+
+    /// <summary>Opens the windows that waited, and returns one of them. Null when there were none.</summary>
+    public static BrowserWindow? OpenWaiting(BrowserServices services)
+    {
+        var waiting = services.Waiting.ToList();
+        services.Waiting.Clear();
+        BrowserWindow? last = null;
+        foreach (var saved in waiting)
+        {
+            last = new BrowserWindow(services, saved);
+            last.Show();
+        }
+        return last;
+    }
+
+    /// <summary>Shows a site in its own window. It only gets one.</summary>
+    public static void OpenApp(BrowserServices services, string url)
+    {
+        var window = Application.Current.Windows.OfType<BrowserWindow>().FirstOrDefault(window => window.appUrl == url);
+        if (window is null)
+        {
+            window = new BrowserWindow(services, appUrl: url);
+            window.Show();
+        }
+        else if (window.WindowState == WindowState.Minimized)
+        {
+            SystemCommands.RestoreWindow(window);
+        }
+        window.Activate();
+    }
+
+    /// <summary>Links that leave the window of a site open in a tab of a normal window.</summary>
+    private async Task<WebViewPage> OpenInNormalWindowAsync(string url, CoreWebView2WindowFeatures features)
+    {
+        var window = OpenWaiting(services) ?? FindNormal();
+        long? empty = null;
+        if (window is null)
+        {
+            window = new BrowserWindow(services);
+            window.Show();
+            empty = window.tabs.State.SelectedId;
+        }
+        if (window.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(window);
+        window.viewModel.ClosePanelCommand.Execute(null);
+        var page = await window.host.OpenFromPageAsync(null, url, features);
+        if (empty is { } id) window.tabs.Close(id);
+        window.Activate();
+        return page;
+    }
+
+    /// <summary>The site needs no address bar in its own window. Everywhere else, the user has to see where they are.</summary>
+    private void UpdateAppBar()
+    {
+        if (appUrl is null) return;
+        var isHome = Uri.TryCreate(host.Current.Url, UriKind.Absolute, out var here) && Uri.TryCreate(appUrl, UriKind.Absolute, out var home)
+            && here.Scheme == home.Scheme && here.Port == home.Port && SiteName.KeyOf(here.AbsoluteUri) is { } site && site == SiteName.KeyOf(home.AbsoluteUri)
+            && (here.Scheme == Uri.UriSchemeHttps || here.IsLoopback);
+        Toolbar.Visibility = viewModel.IsFullScreen || isHome ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void ShowAppIcon(string url)
+    {
+        if (await services.Icons.FindAsync(url) is { } logo) Icon = logo;
+    }
+
+    private void OnMakeApp(object sender, RoutedEventArgs e) => MakeApp();
+
+    private async void MakeApp()
+    {
+        if (!viewModel.CanBookmark || isPopup || isPrivate) return;
+        var (url, title) = (host.Current.Url, host.Current.Title);
+        var logo = await services.Icons.FindAsync(url);
+        if (StartOptions.ToLink(url) is { } link && DesktopApps.Create(link, title, logo, services.Folders) is { } path)
+            viewModel.ShowNotice($"{System.IO.Path.GetFileNameWithoutExtension(path)} is on your desktop now.", "Open", () => OpenApp(services, link));
+        else
+            viewModel.ShowNotice("Cactus couldn't put this page on the desktop.");
+    }
+
     private Task<WebViewPage> OpenPopupAsync(string url, CoreWebView2WindowFeatures features)
     {
+        // Only pop-ups such as sign-in windows ask for a size
+        if (appUrl is not null && !features.HasSize) return OpenInNormalWindowAsync(url, features);
         var window = new BrowserWindow(services, popupUrl: url, isPrivate: isPrivate);
         if (features.HasSize)
         {
@@ -608,6 +705,7 @@ public partial class BrowserWindow : Window
         {
             Add(viewModel.IsBookmarked ? "Edit bookmark" : "Bookmark this page", "Ctrl+D", () => Dispatcher.BeginInvoke(EditBookmark, DispatcherPriority.Background), "add save favorite");
             AddFor("Add to start page", "", viewModel.AddShortcutCommand, words: "shortcut");
+            if (!isPopup && !isPrivate) Add("Put on the desktop as an app", "", MakeApp, "web app install shortcut own window");
             if (viewModel.HasArticle) Add("Reader", "F9", ToggleReader, "article read text only simple view");
             Add("Floating video", "F8", ToggleFloatingVideo, "picture in picture pip small window on top");
             Add("Screenshot of a part", "Ctrl+Shift+S", StartSnip, "picture capture snip save image");
@@ -782,6 +880,7 @@ public partial class BrowserWindow : Window
         Toolbar.Visibility = chrome;
         LoadingLine.Visibility = chrome;
         SideBar.Visibility = Strip.IsVertical ? chrome : Visibility.Collapsed;
+        UpdateAppBar();
         if (viewModel.IsFullScreen)
         {
             stateBeforeFullScreen = WindowState;

@@ -20,6 +20,59 @@ public sealed class StartTests
     [InlineData(new[] { "https://" }, null, null)]
     public void CommandLine(string[] args, string? folder, string? link) => Assert.Equal(new StartOptions(folder, link), StartOptions.Parse(args));
 
+    [Theory]
+    [InlineData(new[] { "--app", "https://example.com/" }, null, "https://example.com/")]
+    [InlineData(new[] { "--data-folder=C:\\x", "--app", "https://example.com/a" }, "C:\\x", "https://example.com/a")]
+    [InlineData(new[] { "--app", "https://example.com/", "--data-folder=C:\\evil" }, null, "https://example.com/")]
+    [InlineData(new[] { "--app", "file:///C:/Windows/win.ini" }, null, null)]
+    [InlineData(new[] { "--app" }, null, null)]
+    [InlineData(new[] { "--link", "--app", "https://example.com/" }, null, null)]
+    public void CommandLineOfApps(string[] args, string? folder, string? app)
+    {
+        var options = StartOptions.Parse(args);
+        Assert.Equal(new StartOptions(folder, null, app), options);
+        Assert.Equal(app, StartOptions.ParseRequest(options.Request).App);
+    }
+
+    [Theory]
+    [InlineData("app javascript:alert(1)")]
+    [InlineData("app ")]
+    [InlineData("--app https://example.com/")]
+    public void OtherRequestsOnlyOpenAWindow(string text) => Assert.Equal(new StartOptions(null, null), StartOptions.ParseRequest(text));
+
+    [Fact]
+    public async Task AShortcutOnTheDesktopStartsItsSite() => await InterfaceThread.RunAsync(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("cactus-apps-").FullName;
+        var desktop = DesktopApps.Desktop;
+        try
+        {
+            DesktopApps.Desktop = Directory.CreateDirectory(Path.Combine(folder, "desk")).FullName;
+            var folders = new AppFolders(Path.Combine(folder, "my data"));
+            var logo = System.Windows.Media.Imaging.BitmapSource.Create(100, 50, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[100 * 50 * 4], 400);
+            var path = DesktopApps.Create("https://example.com/a?b=c&d", "Mail: \"new\"", logo, folders);
+            Assert.Equal(Path.Combine(DesktopApps.Desktop, "Mail new.lnk"), path);
+            Assert.Equal("Mail new (2).lnk", Path.GetFileName(DesktopApps.Create("https://example.com/", "Mail new", null, folders)));
+            Assert.Null(DesktopApps.Create("file:///C:/x.exe", "bad", null, folders));
+
+            // Windows itself has to read it
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            var link = shell.CreateShortcut(path);
+            Assert.Equal(Environment.ProcessPath, (string)link.TargetPath, ignoreCase: true);
+            Assert.Equal($"\"--data-folder={folders.Root}\" --app \"https://example.com/a?b=c&d\"", (string)link.Arguments);
+            var icon = Assert.Single(Directory.GetFiles(folders.Apps));
+            Assert.Equal(icon + ",0", (string)link.IconLocation);
+            var sizes = System.Windows.Media.Imaging.BitmapDecoder.Create(new MemoryStream(File.ReadAllBytes(icon)), default, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames;
+            Assert.Equal([16, 24, 32, 48, 64], sizes.Select(frame => frame.PixelWidth));
+        }
+        finally
+        {
+            DesktopApps.Desktop = desktop;
+            Directory.Delete(folder, recursive: true);
+        }
+        await Task.CompletedTask;
+    });
+
     [Fact]
     public async Task ASecondProcessHandsItsLinkToTheFirst()
     {

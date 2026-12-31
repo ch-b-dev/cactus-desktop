@@ -73,6 +73,23 @@ public sealed class SiteIcons(string? folder = null, IconFinder? finder = null)
         if (SiteName.KeyOf(url) is { } site && SiteIcon.Decode(file) is { } icon) Add(site, icon);
     }
 
+    /// <summary>The logo in a good size. Asks the site for a bigger one when the known one is small.</summary>
+    public async Task<BitmapSource?> FindAsync(string url)
+    {
+        const int goodSize = 96;
+        var known = SiteName.KeyOf(url) is { } site && icons.TryGetValue(site, out var icon) ? icon : null;
+        if (finder is null || known?.Width >= goodSize) return known?.Image;
+        try
+        {
+            var found = await Task.Run(async () => await finder.FindAsync(url, file => SiteIcon.Decode(file)?.Width ?? 0) is { } file ? SiteIcon.Decode(file) : null);
+            return found is not null && found.Width > (known?.Width ?? 0) ? found.Image : known?.Image;
+        }
+        catch (HttpRequestException)
+        {
+            return known?.Image;
+        }
+    }
+
     /// <summary>Waits until everything is written.</summary>
     public Task FlushAsync() => disk;
 

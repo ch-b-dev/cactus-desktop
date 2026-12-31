@@ -14,6 +14,15 @@ public sealed record BrowserServices(
     DownloadService Downloads, AdBlocker Blocker, HttpsFirst Https, IdSource Ids,
     SearchSuggestions Suggestions, UpdateService Updates, SiteIcons Icons)
 {
+    /// <summary>Null in tests, which must not write into the folder of the user.</summary>
+    public AppFolders? Folders { get; init; }
+
+    /// <summary>
+    /// Saved windows that aren't open, because only sites from the desktop are. They come back when the user wants a
+    /// normal window.
+    /// </summary>
+    public List<SavedWindow> Waiting { get; } = [];
+
     /// <summary>Windows is shutting down and closes the windows, so all of them must come back later.</summary>
     public bool IsEnding { get; set; }
 
