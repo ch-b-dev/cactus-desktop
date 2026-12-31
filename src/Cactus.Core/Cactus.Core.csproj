@@ -5,4 +5,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cactus.Tests" />
+  </ItemGroup>
 </Project>

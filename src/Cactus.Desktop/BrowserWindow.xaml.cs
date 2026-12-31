@@ -545,6 +545,7 @@ public partial class BrowserWindow : Window
         {
             Add(viewModel.IsBookmarked ? "Edit bookmark" : "Bookmark this page", "Ctrl+D", () => Dispatcher.BeginInvoke(EditBookmark, DispatcherPriority.Background), "add save favorite");
             AddFor("Add to start page", "", viewModel.AddShortcutCommand, words: "shortcut");
+            Add("Send to phone", "", () => Dispatcher.BeginInvoke(SendToPhone, DispatcherPriority.Background), "qr code share scan mobile");
         }
         AddFor("Back", "Alt+Left", viewModel.BackCommand);
         AddFor("Forward", "Alt+Right", viewModel.ForwardCommand);
@@ -561,6 +562,23 @@ public partial class BrowserWindow : Window
         if (!isPrivate && !isPopup) AddFor(viewModel.BookmarksBarText, "Ctrl+Shift+B", viewModel.ToggleBookmarksBarCommand);
         Add(viewModel.IsDark ? "Use the light theme" : "Use the dark theme", "", () => services.Settings.Update(current => current with { DarkTheme = !current.DarkTheme }), "night day color mode");
         return items;
+    }
+
+    private void OnSendToPhone(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(SendToPhone, DispatcherPriority.Background);
+
+    /// <summary>Shows the address as a QR code, so no server has to know it.</summary>
+    private void SendToPhone()
+    {
+        if (!viewModel.CanBookmark) return;
+        var url = host.Current.Url;
+        if (QrCode.Create(url) is not { } code)
+        {
+            viewModel.ShowNotice("The address of this page is too long for a QR code.");
+            return;
+        }
+        PhoneCode.Code = code;
+        PhoneAddress.Text = AddressInput.ToDisplay(url);
+        PhonePopup.IsOpen = true;
     }
 
     private void OnBookmark(object sender, RoutedEventArgs e) => EditBookmark();

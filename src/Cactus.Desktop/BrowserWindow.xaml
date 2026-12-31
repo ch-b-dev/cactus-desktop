@@ -146,6 +146,7 @@
                         <MenuItem x:Name="SplitItem" Header="{Binding SplitText}" InputGestureText="Ctrl+Shift+E" Click="OnSplit" />
                         <MenuItem x:Name="VerticalTabsItem" Header="{Binding VerticalTabsText}" InputGestureText="Ctrl+Shift+," Command="{Binding ToggleVerticalTabsCommand}" />
                         <Separator />
+                        <MenuItem Header="Send to phone" Click="OnSendToPhone" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Add to start page" Command="{Binding AddShortcutCommand}" IsEnabled="{Binding CanBookmark}" />
                         <MenuItem Header="Forward" InputGestureText="Alt+Right" Command="{Binding ForwardCommand}"
                                   Visibility="{Binding IsCompact, Converter={StaticResource VisibleIf}}" />
@@ -419,6 +420,20 @@
                 </ContentControl>
             </Popup>
             <!-- A popup, because nothing else can lie on top of the web page -->
+            <Popup x:Name="PhonePopup" HorizontalOffset="12" AllowsTransparency="True" StaysOpen="False" Placement="Left" VerticalOffset="40" PopupAnimation="Fade"
+                   PlacementTarget="{Binding ElementName=MenuButton}">
+                <ContentControl Style="{StaticResource PopupCard}" Width="390" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Open this page on your phone" Foreground="{DynamicResource Text}" FontSize="15" FontWeight="SemiBold" />
+                        <Border Background="White" CornerRadius="10" Padding="6" Margin="0,12" HorizontalAlignment="Center">
+                            <views:QrPicture x:Name="PhoneCode" AutomationProperties.Name="QR code with the address of this page" />
+                        </Border>
+                        <TextBlock x:Name="PhoneAddress" Foreground="{DynamicResource Text}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource QuietText}" FontSize="12" TextWrapping="Wrap"
+                                   Text="Point the camera of your phone at the code. The page opens in the browser that your phone uses for links. Nothing is sent over the internet." />
+                    </StackPanel>
+                </ContentControl>
+            </Popup>
             <Popup x:Name="FullScreenHint" AllowsTransparency="True" Placement="Center" PopupAnimation="Fade" Focusable="False"
                    PlacementTarget="{Binding ElementName=Root}">
                 <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
