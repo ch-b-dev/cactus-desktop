@@ -41,7 +41,7 @@ public partial class BrowserWindow : Window
     private readonly CommandBoxViewModel commandBox;
     private readonly DispatcherTimer hintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private WindowState stateBeforeFullScreen;
-    private bool hadGlass;
+    private GlassWindow? glass;
 
     /// <param name="saved">The tabs from last time, or null for a new window with the start page.</param>
     /// <param name="popupUrl">A page opened this window for this address. It has no tabs and isn't saved.</param>
@@ -926,10 +926,7 @@ public partial class BrowserWindow : Window
 
     private void UpdateWindowTheme()
     {
-        var isGlass = services.Settings.Current.GlassBars;
-        // Without it, the window never was anything else than solid
-        if (isGlass || hadGlass) GlassWindow.Apply(this, PageArea, isGlass);
-        hadGlass = isGlass;
+        (glass ??= new GlassWindow(this, PageArea)).Apply(services.Settings.Current.GlassBars);
         var dark = services.Settings.Current.DarkTheme ? 1 : 0;
         // Older Windows versions don't know this and keep the light frame
         _ = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, UseImmersiveDarkMode, ref dark, sizeof(int));

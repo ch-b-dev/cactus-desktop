@@ -10,15 +10,30 @@ namespace Cactus.Desktop;
 /// Windows 10 has no official way for a program like this one. When a version of Windows ignores the request for the blur,
 /// the bars are still dark or light enough to read them.
 /// </remarks>
-public static class GlassWindow
+public sealed class GlassWindow
 {
+    private const int StyleIndex = -16;
+    private const int StyleChanging = 0x007C;
+    private const int WithSystemMenu = 0x00080000;
+
     // How much of its own color the window keeps
     private const byte Tint = 0xB8;
 
+    private readonly Window window;
+    private readonly System.Windows.Controls.Panel page;
+    private bool isOn;
+    private bool isHooked;
+
     /// <param name="page">The place of the pages, which always has a solid background.</param>
-    public static void Apply(Window window, System.Windows.Controls.Panel page, bool isOn)
+    public GlassWindow(Window window, System.Windows.Controls.Panel page) => (this.window, this.page) = (window, page);
+
+    public void Apply(bool on)
     {
+        // Without it, the window never was anything else than solid
+        if (!on && !isOn) return;
         if (PresentationSource.FromVisual(window) is not HwndSource { CompositionTarget: { } target } source) return;
+        isOn = on;
+        HideSystemButtons(source);
         if (isOn)
         {
             var color = window.FindResource("Background") is SolidColorBrush { Color: var solid } ? solid : Colors.Black;
@@ -55,6 +70,60 @@ public static class GlassWindow
             Marshal.FreeHGlobal(memory);
         }
     }
+
+    /// <summary>
+    /// Windows draws its own title and buttons behind those of Cactus, and only the solid background hides them. It draws
+    /// no buttons for a window without a system menu. Minimizing, snapping and Alt+F4 don't need the menu.
+    /// </summary>
+    private void HideSystemButtons(HwndSource source)
+    {
+        if (!isHooked) source.AddHook(OnMessage);
+        isHooked = true;
+        var options = new ThemeOptions { Flags = isOn ? 7u : 0, Mask = 7 };
+        _ = SetWindowThemeAttribute(source.Handle, 1, ref options, Marshal.SizeOf<ThemeOptions>());
+        var style = GetWindowLong(source.Handle, StyleIndex);
+        _ = SetWindowLong(source.Handle, StyleIndex, isOn ? style & ~WithSystemMenu : style | WithSystemMenu);
+        // Not moved, sized, activated or put to the front, but the frame is new
+        SetWindowPos(source.Handle, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+    }
+
+    /// <summary>WPF sets the style again, for example after full screen.</summary>
+    private nint OnMessage(nint handle, int message, nint wide, nint data, ref bool handled)
+    {
+        if (message == StyleChanging && isOn && (int)wide == StyleIndex)
+        {
+            var style = Marshal.PtrToStructure<StyleChange>(data);
+            style.New &= ~WithSystemMenu;
+            Marshal.StructureToPtr(style, data, false);
+        }
+        return 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StyleChange
+    {
+        public int Old;
+        public int New;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ThemeOptions
+    {
+        public uint Flags;
+        public uint Mask;
+    }
+
+    [DllImport("uxtheme.dll")]
+    private static extern int SetWindowThemeAttribute(nint window, int attribute, ref ThemeOptions options, int size);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(nint window, int index);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(nint window, int index, int value);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct BlurBehind
