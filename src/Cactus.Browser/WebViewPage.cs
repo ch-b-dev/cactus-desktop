@@ -152,6 +152,9 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
     /// <summary>Without a listener, the menu of the engine stays as it is.</summary>
     public event EventHandler<LinkChoice>? LinkChosen;
 
+    /// <summary>Asked before the page opens its menu. True when the right button meant something else.</summary>
+    public Func<bool>? TakesMenu { get; set; }
+
     /// <summary>Starts the engine for this page, once. Problems are reported by <see cref="Failed"/>.</summary>
     public Task StartAsync(BrowserEnvironment environment) => starting ??= StartOnceAsync(environment);
 
@@ -732,6 +735,11 @@ public sealed class WebViewPage : IBrowserPage, IDisposable
 
     private void ChangeMenu(CoreWebView2ContextMenuRequestedEventArgs e, CoreWebView2Environment environment)
     {
+        if (TakesMenu?.Invoke() == true)
+        {
+            e.Handled = true;
+            return;
+        }
         if (LinkChosen is null || !e.ContextMenuTarget.HasLinkUri || !AddressInput.IsWebUrl(e.ContextMenuTarget.LinkUri)) return;
         var link = e.ContextMenuTarget.LinkUri;
         var items = e.MenuItems;

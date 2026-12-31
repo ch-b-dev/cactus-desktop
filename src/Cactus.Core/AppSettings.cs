@@ -21,6 +21,9 @@ public sealed record AppSettings
     /// <summary>That list only shows the logos.</summary>
     public bool NarrowTabs { get; init; }
 
+    /// <summary>Holding the right button and moving the mouse goes back or forward, or to another tab.</summary>
+    public bool MouseGestures { get; init; } = true;
+
     public bool RestoreTabs { get; init; } = true;
     /// <summary>Opens pages with encryption, and asks before it opens one without.</summary>
     public bool HttpsFirst { get; init; } = true;

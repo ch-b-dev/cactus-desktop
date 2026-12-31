@@ -150,6 +150,13 @@
                         </StackPanel>
                     </CheckBox>
                     <Border Style="{StaticResource Line}" />
+                    <CheckBox Style="{StaticResource SwitchLine}" IsChecked="{Binding MouseGestures}" AutomationProperties.Name="Mouse gestures">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SwitchName}" Text="Mouse gestures" />
+                            <TextBlock Style="{StaticResource SwitchText}" Text="On a page, hold the right button and move the mouse: left goes back, right goes forward, up and down go to the previous and the next tab." />
+                        </StackPanel>
+                    </CheckBox>
+                    <Border Style="{StaticResource Line}" />
                     <TextBlock Style="{StaticResource Heading}" Text="When Cactus starts" />
                     <ListBox Style="{StaticResource Choices}" ItemsSource="{Binding StartupOptions}" SelectedItem="{Binding Startup}"
                              DisplayMemberPath="Name" AutomationProperties.Name="When Cactus starts" />

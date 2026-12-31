@@ -13,6 +13,7 @@ using Cactus.Core.Tabs;
 using Cactus.Desktop.ViewModels;
 using Cactus.Desktop.Views;
 using Microsoft.Web.WebView2.Core;
+using MouseGesture = Cactus.Core.MouseGesture;
 
 namespace Cactus.Desktop;
 
@@ -31,6 +32,7 @@ public partial class BrowserWindow : Window
     private readonly BrowserServices services;
     private readonly long id;
     private readonly bool isPopup;
+    private readonly MouseWatcher mouse;
     private readonly bool isPrivate;
     private readonly TabList tabs;
     private readonly TabHost host;
@@ -124,6 +126,9 @@ public partial class BrowserWindow : Window
         Height = Math.Clamp(settings.Current.WindowHeight, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
         if (settings.Current.WindowMaximized && !isPopup) WindowState = WindowState.Maximized;
         PlaceTabs();
+        mouse = new MouseWatcher(this, host.IsPage) { IsEnabled = settings.Current.MouseGestures };
+        mouse.Changed += ShowGesture;
+        host.TakesMenu = RunGesture;
         UseOwnTitleBar();
 
         settings.Changed += OnSettingsChanged;
@@ -305,6 +310,7 @@ public partial class BrowserWindow : Window
     {
         base.OnClosed(e);
         hintTimer.Stop();
+        mouse.Dispose();
         services.Settings.Changed -= OnSettingsChanged;
         services.Settings.SaveFailed -= OnSaveFailed;
         services.Session.Failed -= OnSessionFailed;
@@ -408,7 +414,53 @@ public partial class BrowserWindow : Window
         UpdatePrivateColors();
         UpdateWindowTheme();
         PlaceTabs();
+        mouse.IsEnabled = services.Settings.Current.MouseGestures;
         SaveTabs();
+    }
+
+    private bool CanRun(MouseGesture gesture) => gesture switch
+    {
+        MouseGesture.Back => viewModel.BackCommand.CanExecute(null),
+        MouseGesture.Forward => viewModel.ForwardCommand.CanExecute(null),
+        MouseGesture.PreviousTab or MouseGesture.NextTab => !isPopup && tabs.State.Tabs.Count > 1,
+        _ => false
+    };
+
+    private void ShowGesture(MouseGesture gesture)
+    {
+        GestureText.Text = gesture switch
+        {
+            MouseGesture.Back => "Back",
+            MouseGesture.Forward => "Forward",
+            MouseGesture.PreviousTab => "Previous tab",
+            _ => "Next tab"
+        };
+        GestureHint.IsOpen = CanRun(gesture);
+    }
+
+    /// <summary>A page wants to open its menu. True when the user moved the mouse for a gesture instead.</summary>
+    private bool RunGesture()
+    {
+        var gesture = mouse.Take();
+        if (gesture == MouseGesture.None) return false;
+        // Later, because the engine waits for the answer
+        if (CanRun(gesture)) Dispatcher.BeginInvoke(() =>
+        {
+            if (!CanRun(gesture)) return;
+            switch (gesture)
+            {
+                case MouseGesture.Back:
+                    viewModel.BackCommand.Execute(null);
+                    break;
+                case MouseGesture.Forward:
+                    viewModel.ForwardCommand.Execute(null);
+                    break;
+                default:
+                    tabs.SelectNext(gesture == MouseGesture.NextTab ? 1 : -1);
+                    break;
+            }
+        });
+        return true;
     }
 
     /// <summary>Puts the tabs into the title bar, or into a list on the left.</summary>

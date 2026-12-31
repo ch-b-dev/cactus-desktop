@@ -453,6 +453,11 @@
                     </StackPanel>
                 </ContentControl>
             </Popup>
+            <Popup x:Name="GestureHint" AllowsTransparency="True" Placement="Center" Focusable="False" IsHitTestVisible="False" PlacementTarget="{Binding ElementName=Root}">
+                <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="14" Padding="20,12">
+                    <TextBlock x:Name="GestureText" Foreground="{DynamicResource Text}" FontSize="15" />
+                </Border>
+            </Popup>
             <Popup x:Name="FullScreenHint" AllowsTransparency="True" Placement="Center" PopupAnimation="Fade" Focusable="False"
                    PlacementTarget="{Binding ElementName=Root}">
                 <Border Background="{DynamicResource Menu}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"

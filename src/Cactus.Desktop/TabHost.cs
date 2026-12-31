@@ -118,6 +118,12 @@ public sealed class TabHost : IDisposable
 
     public void Focus() => shown?.View.Focus();
 
+    /// <summary>Asked before a page opens its menu. True when the right button meant something else.</summary>
+    public Func<bool>? TakesMenu { get; set; }
+
+    /// <summary>If a window of Windows belongs to a page that the user sees.</summary>
+    public bool IsPage(nint window) => visible.Any(page => page.View.Handle == window || IsChild(page.View.Handle, window));
+
     /// <summary>The page of the selected tab.</summary>
     public WebViewPage? Shown => shown;
 
@@ -285,6 +291,7 @@ public sealed class TabHost : IDisposable
             PageChanged?.Invoke(tab.Id, page);
             if (visible.Contains(page) && Split is not null) ShowSelected();
         };
+        page.TakesMenu = () => TakesMenu?.Invoke() ?? false;
         page.View.GotFocus += (_, _) =>
         {
             if (BesideId != tab.Id) return;

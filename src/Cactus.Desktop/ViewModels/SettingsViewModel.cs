@@ -76,6 +76,12 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         set => settings.Update(current => current with { VerticalTabs = value });
     }
 
+    public bool MouseGestures
+    {
+        get => settings.Current.MouseGestures;
+        set => settings.Update(current => current with { MouseGestures = value });
+    }
+
     public AccentOption? Accent
     {
         get => Accents.First(accent => accent.Color == settings.Current.GetAccentColor());
@@ -135,6 +141,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, AdBlocke
         OnPropertyChanged(nameof(Accent));
         OnPropertyChanged(nameof(ShowBookmarksBar));
         OnPropertyChanged(nameof(VerticalTabs));
+        OnPropertyChanged(nameof(MouseGestures));
         OnPropertyChanged(nameof(Engine));
         OnPropertyChanged(nameof(Startup));
         OnPropertyChanged(nameof(Sleep));
